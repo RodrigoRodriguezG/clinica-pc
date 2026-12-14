@@ -11,6 +11,7 @@ import {
   plantillasOrdenadas,
 } from "../lib/checklists.js";
 import { clinicasPermitidas, motivoSinClinicas } from "../lib/sedes.js";
+import { mover, useArrastreLista } from "../lib/useArrastreLista.js";
 import ImportarChecklists from "../components/ImportarChecklists.jsx";
 import Alerta from "../components/ui/Alerta.jsx";
 import Boton from "../components/ui/Boton.jsx";
@@ -24,16 +25,45 @@ import PanelCreacion, {
   PieAcciones,
 } from "../components/ui/PanelCreacion.jsx";
 import {
+  IconoArrastrar,
   IconoBasura,
   IconoChecklist,
   IconoDocumento,
   IconoMas,
 } from "../components/ui/iconos.jsx";
 
-// Fila editable de un ítem: número, texto y botón para quitarlo
-function FilaItem({ id, indice, texto, onEditar, onQuitar }) {
+// Fila editable de un ítem: manija para reordenar, número, texto y botón
+// para quitarlo
+function FilaItem({
+  id,
+  indice,
+  texto,
+  onEditar,
+  onQuitar,
+  refFila,
+  propsManija,
+  arrastrable,
+  arrastrando,
+}) {
   return (
-    <li className="flex items-center gap-2 py-2">
+    <li
+      ref={refFila}
+      className={`flex items-center gap-1 rounded-control py-2 transition-[background-color,box-shadow] duration-150 ${
+        arrastrando ? "relative z-10 bg-inacap-tenue shadow-md" : ""
+      }`}
+    >
+      <button
+        type="button"
+        {...propsManija}
+        aria-label={`Reordenar ítem ${indice + 1}. Usa las flechas arriba y abajo para moverlo.`}
+        title="Arrastrar para reordenar"
+        disabled={!arrastrable}
+        className={`flex h-11 w-8 shrink-0 touch-none select-none items-center justify-center rounded-control text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inacap/15 ${
+          arrastrando ? "cursor-grabbing" : "cursor-grab"
+        } ${arrastrable ? "" : "invisible"}`}
+      >
+        <IconoArrastrar className="h-5 w-5" />
+      </button>
       <span
         aria-hidden="true"
         className="flex h-7 w-7 shrink-0 items-center justify-center text-xs font-semibold tabular-nums text-slate-500"
@@ -63,6 +93,37 @@ function FilaItem({ id, indice, texto, onEditar, onQuitar }) {
   );
 }
 
+// Lista de ítems editables que se pueden reordenar arrastrándolos
+function ListaItems({ items, onEditar, onQuitar, onReordenar, className = "" }) {
+  const { arrastrandoId, anuncio, propsManija, refFila } = useArrastreLista({
+    items,
+    onReordenar,
+  });
+  return (
+    <>
+      <ol className={`divide-y divide-slate-100 ${className}`}>
+        {items.map((item, indice) => (
+          <FilaItem
+            key={item.id}
+            id={item.id}
+            indice={indice}
+            texto={item.texto}
+            onEditar={(texto) => onEditar(item.id, texto)}
+            onQuitar={() => onQuitar(item.id)}
+            refFila={refFila(item.id)}
+            propsManija={propsManija(item.id, indice)}
+            arrastrable={items.length > 1}
+            arrastrando={arrastrandoId === item.id}
+          />
+        ))}
+      </ol>
+      <p aria-live="polite" className="sr-only">
+        {anuncio}
+      </p>
+    </>
+  );
+}
+
 function Plantilla({ plantilla, deServicio, onCambiar, onDuplicar, onEliminar }) {
   const [nuevoItem, setNuevoItem] = useState("");
 
@@ -85,6 +146,9 @@ function Plantilla({ plantilla, deServicio, onCambiar, onDuplicar, onEliminar })
 
   const quitarItem = (itemId) =>
     onCambiar((p) => ({ ...p, items: p.items.filter((i) => i.id !== itemId) }));
+
+  const reordenarItem = (itemId, hasta) =>
+    onCambiar((p) => ({ ...p, items: mover(p.items, itemId, hasta) }));
 
   return (
     <Tarjeta as="article">
@@ -131,21 +195,16 @@ function Plantilla({ plantilla, deServicio, onCambiar, onDuplicar, onEliminar })
 
       <div className="p-4 sm:px-5">
         <p className="mb-3 text-sm text-slate-600">
-          Ítems que verán los técnicos al revisar cada equipo.
+          Ítems que verán los técnicos al revisar cada equipo, en este orden.
+          Arrástralos para reordenarlos.
         </p>
 
-        <ol className="divide-y divide-slate-100">
-          {plantilla.items.map((item, indice) => (
-            <FilaItem
-              key={item.id}
-              id={item.id}
-              indice={indice}
-              texto={item.texto}
-              onEditar={(texto) => editarItem(item.id, texto)}
-              onQuitar={() => quitarItem(item.id)}
-            />
-          ))}
-        </ol>
+        <ListaItems
+          items={plantilla.items}
+          onEditar={editarItem}
+          onQuitar={quitarItem}
+          onReordenar={reordenarItem}
+        />
         {plantilla.items.length === 0 && (
           <Alerta variante="info">
             Esta plantilla no tiene ítems. Agrega el primero abajo.
@@ -348,24 +407,21 @@ export default function Checklists() {
                 </span>
               </h4>
               {borrador.length > 0 ? (
-                <ol className="mt-1 divide-y divide-slate-100">
-                  {borrador.map((item, indice) => (
-                    <FilaItem
-                      key={item.id}
-                      id={item.id}
-                      indice={indice}
-                      texto={item.texto}
-                      onEditar={(texto) =>
-                        setBorrador((b) =>
-                          b.map((i) => (i.id === item.id ? { ...i, texto } : i)),
-                        )
-                      }
-                      onQuitar={() =>
-                        setBorrador((b) => b.filter((i) => i.id !== item.id))
-                      }
-                    />
-                  ))}
-                </ol>
+                <ListaItems
+                  className="mt-1"
+                  items={borrador}
+                  onEditar={(itemId, texto) =>
+                    setBorrador((b) =>
+                      b.map((i) => (i.id === itemId ? { ...i, texto } : i)),
+                    )
+                  }
+                  onQuitar={(itemId) =>
+                    setBorrador((b) => b.filter((i) => i.id !== itemId))
+                  }
+                  onReordenar={(itemId, hasta) =>
+                    setBorrador((b) => mover(b, itemId, hasta))
+                  }
+                />
               ) : (
                 <p className="mt-1 text-sm text-slate-500">
                   Aún no agregas ítems. Puedes crearla vacía y agregarlos
