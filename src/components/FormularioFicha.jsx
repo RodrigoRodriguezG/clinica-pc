@@ -49,7 +49,8 @@ export default function FormularioFicha({
     setError("");
 
     // Si el propietario eligió un servicio, la ficha parte con su checklist
-    // (copia de los ítems). Si eligió "Otro", el técnico lo elige después.
+    // (copia de los ítems). Si eligió "Otro", el técnico los elige después;
+    // en ambos casos el técnico puede sumar más servicios.
     const base = {
       id: crypto.randomUUID(),
       numero: siguienteCodigo("FT", datos.fichas, "numero"),
@@ -60,10 +61,11 @@ export default function FormularioFicha({
       diagnostico: problemaFicha, // el problema lo indica el propietario
       trabajo: "", // lo registra el técnico
       estado: "Recibido",
-      plantillaId: null,
-      servicio: "",
+      plantillaIds: [],
+      servicios: [],
       checklist: [],
       observaciones: [],
+      anotaciones: [],
       creada: new Date().toISOString(),
       cerrada: null,
     };
@@ -133,7 +135,7 @@ export default function FormularioFicha({
         <p className="mt-0.5 text-slate-800">
           {plantilla
             ? plantilla.nombre
-            : "Otro: el técnico elegirá el checklist al revisar el equipo."}
+            : "Otro: el técnico elegirá los checklists al revisar el equipo."}
         </p>
       </div>
 

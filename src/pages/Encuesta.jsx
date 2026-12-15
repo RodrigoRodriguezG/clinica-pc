@@ -46,6 +46,30 @@ const MENSAJES = {
   },
 };
 
+// Lo que el técnico dejó escrito para el propietario. Solo el texto: sin
+// nombres de técnicos ni fechas
+function Anotaciones({ ficha, className = "" }) {
+  const anotaciones = ficha?.anotaciones ?? [];
+  if (anotaciones.length === 0) return null;
+  return (
+    <section
+      className={cx(
+        "space-y-2 rounded-control border border-slate-200 bg-slate-50 p-4 text-left",
+        className,
+      )}
+    >
+      <h2 className="text-sm font-semibold text-tinta">
+        Anotaciones de tu técnico
+      </h2>
+      <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-slate-700">
+        {anotaciones.map((a) => (
+          <li key={a.id}>{a.texto}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 // Opción tipo píldora sobre un radio nativo (accesible con teclado)
 function Opcion({ nombre, marcada, onChange, children }) {
   return (
@@ -112,6 +136,7 @@ export default function Encuesta({ token }) {
             Tu respuesta quedó registrada y sirve como constancia de que
             recibiste tu equipo.
           </p>
+          <Anotaciones ficha={ficha} className="mt-6" />
         </Tarjeta>
       </MarcoPublico>
     );
@@ -126,6 +151,9 @@ export default function Encuesta({ token }) {
           >
             {MENSAJES[motivo].texto}
           </Alerta>
+          {motivo === "respondida" && (
+            <Anotaciones ficha={ficha} className="mt-4" />
+          )}
         </div>
       </MarcoPublico>
     );
@@ -150,6 +178,8 @@ export default function Encuesta({ token }) {
         </div>
 
         <form onSubmit={enviar} className="space-y-6 p-5 sm:p-7" noValidate>
+          <Anotaciones ficha={ficha} />
+
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium text-slate-700">
               Nota de la atención

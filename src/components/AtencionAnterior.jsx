@@ -1,6 +1,7 @@
 import { useApp } from "../store.jsx";
 import { nombreClinica } from "../lib/clinicas.js";
 import { formatearFecha } from "../lib/fechas.js";
+import { seccionesChecklist, textoServicios } from "../lib/checklists.js";
 import Boton from "./ui/Boton.jsx";
 import Insignia from "./ui/Insignia.jsx";
 import Tarjeta from "./ui/Tarjeta.jsx";
@@ -11,7 +12,11 @@ export default function AtencionAnterior({ ficha, onCerrar }) {
   const clinica = datos.clinicas.find((c) => c.id === ficha.clinicaId);
   const nombreUsuario = (id) =>
     datos.usuarios.find((u) => u.id === id)?.nombre ?? "Usuario no disponible";
-  const detalle = ficha.checklist.filter((i) => i.ok === false);
+  // Ítems con falla, agrupados por servicio
+  const detalle = seccionesChecklist(ficha)
+    .map((s) => ({ ...s, items: s.items.filter((i) => i.ok === false) }))
+    .filter((s) => s.items.length > 0);
+  const variosServicios = ficha.servicios.length > 1;
 
   return (
     <Tarjeta as="section" className="mt-4 bg-slate-50 p-4 sm:p-5">
@@ -44,7 +49,13 @@ export default function AtencionAnterior({ ficha, onCerrar }) {
           <dt className="text-slate-500">Trabajo realizado</dt>
           <dd className="mt-0.5 text-slate-800">{ficha.trabajo}</dd>
         </div>
-        <div className="sm:col-span-2">
+        <div>
+          <dt className="text-slate-500">Servicios</dt>
+          <dd className="mt-0.5 text-slate-800">
+            {textoServicios(ficha) || "Sin servicio"}
+          </dd>
+        </div>
+        <div>
           <dt className="text-slate-500">Revisado por</dt>
           <dd className="mt-0.5 text-slate-800">
             {ficha.tecnicosIds.map(nombreUsuario).join(" y ")}
@@ -57,13 +68,38 @@ export default function AtencionAnterior({ ficha, onCerrar }) {
         {detalle.length === 0 ? (
           <p className="text-slate-600">Ninguna.</p>
         ) : (
-          <ul className="list-disc space-y-1 pl-5 text-slate-700">
-            {detalle.map((i) => (
-              <li key={i.itemId}>{i.texto}</li>
-            ))}
-          </ul>
+          detalle.map((s) => (
+            <div key={s.plantillaId}>
+              {variosServicios && (
+                <p className="text-slate-600">{s.nombre}</p>
+              )}
+              <ul className="list-disc space-y-1 pl-5 text-slate-700">
+                {s.items.map((i) => (
+                  <li key={i.itemId}>
+                    {i.texto}
+                    {i.nota && (
+                      <span className="text-slate-600"> — {i.nota}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
         )}
       </div>
+
+      {(ficha.anotaciones ?? []).length > 0 && (
+        <div className="mt-4 space-y-1 text-sm">
+          <p className="font-semibold text-slate-700">
+            Anotaciones para el propietario
+          </p>
+          <ul className="list-disc space-y-1 pl-5 text-slate-700">
+            {ficha.anotaciones.map((a) => (
+              <li key={a.id}>{a.texto}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="mt-4 space-y-1 text-sm">
         <p className="font-semibold text-slate-700">Observaciones</p>

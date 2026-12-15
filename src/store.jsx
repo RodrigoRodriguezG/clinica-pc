@@ -84,7 +84,7 @@ const migrarServicios = (datos) => {
       return resto;
     }),
     fichas: datos.fichas.map((f) =>
-      f.plantillaId !== undefined
+      f.plantillaId !== undefined || Array.isArray(f.plantillaIds)
         ? f
         : f.checklist.length > 0
           ? { ...f, plantillaId: "legacy", servicio: "Checklist general" }
@@ -93,22 +93,43 @@ const migrarServicios = (datos) => {
   };
 };
 
+// Fichas de cuando había un solo servicio por ficha: pasan a listas de
+// servicios y cada ítem del checklist queda marcado con su checklist
+const migrarVariosServicios = (datos) => ({
+  ...datos,
+  fichas: datos.fichas.map((f) => {
+    if (Array.isArray(f.plantillaIds)) return f;
+    const { plantillaId, servicio, ...resto } = f;
+    return {
+      ...resto,
+      plantillaIds: plantillaId ? [plantillaId] : [],
+      servicios: plantillaId ? [servicio || "Checklist general"] : [],
+      checklist: f.checklist.map((i) =>
+        i.plantillaId ? i : { ...i, plantillaId },
+      ),
+    };
+  }),
+});
+
 // Ajusta datos guardados con versiones anteriores: "En diagnóstico" ya no existe
 // y las fichas entregadas antes de la encuesta reciben su token
 const migrar = (datos) =>
-  migrarServicios(
+  migrarVariosServicios(migrarServicios(
     migrarRoles({
       ...datos,
       retros: datos.retros ?? [],
       fichas: datos.fichas.map((f) => {
-        const ficha =
-          f.estado === "En diagnóstico" ? { ...f, estado: "En reparación" } : f;
+        // Las anotaciones para el propietario llegaron después
+        const ficha = {
+          ...(f.estado === "En diagnóstico" ? { ...f, estado: "En reparación" } : f),
+          anotaciones: f.anotaciones ?? [],
+        };
         return ficha.estado === "Entregado" && !ficha.tokenEncuesta
           ? { ...ficha, tokenEncuesta: crypto.randomUUID() }
           : ficha;
       }),
     }),
-  );
+  ));
 
 // Lee los datos guardados; si no hay (o están dañados), usa los de ejemplo
 function cargarDatos() {

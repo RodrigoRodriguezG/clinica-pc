@@ -22,9 +22,12 @@ import {
 } from "../lib/fichas.js";
 import {
   aplicarPlantilla,
-  checklistIniciado,
   esPlantillaDeServicio,
   plantillasOrdenadas,
+  quitarPlantilla,
+  seccionesChecklist,
+  servicioIniciado,
+  textoServicios,
 } from "../lib/checklists.js";
 import { clinicaDeFicha, mismaSede } from "../lib/sedes.js";
 import AtencionAnterior from "./AtencionAnterior.jsx";
@@ -99,7 +102,7 @@ export default function DetalleFicha({ ficha }) {
     equipo?.modelo &&
     equipo?.numeroSerie &&
     ficha.trabajo &&
-    ficha.plantillaId,
+    ficha.plantillaIds.length > 0,
   );
   // El técnico no avanza a checklist y observaciones hasta guardar los datos técnicos
   const bloqueado = editable && !datosCompletos;
@@ -108,7 +111,10 @@ export default function DetalleFicha({ ficha }) {
     datosCompletos ? "checklist" : "datos",
   );
   const [verAnterior, setVerAnterior] = useState(false);
-  const [texto, setTexto] = useState("");
+  // Checklist que el técnico eligió en el desplegable (null = automático)
+  const [seccionActiva, setSeccionActiva] = useState(null);
+  // Observación de un ítem que se está escribiendo: { clave, texto }
+  const [editandoNota, setEditandoNota] = useState(null);
   const [aviso, setAviso] = useState("");
   const [errorDatos, setErrorDatos] = useState("");
   const [confirmarReingreso, setConfirmarReingreso] = useState(false);
@@ -123,12 +129,27 @@ export default function DetalleFicha({ ficha }) {
     numeroSerie: equipo?.numeroSerie ?? "",
     accesorios: equipo?.accesorios ?? "",
     trabajo: ficha.trabajo ?? "",
-    plantillaId: ficha.plantillaId ?? "",
+    plantillaIds: ficha.plantillaIds,
   });
 
-  // Checklists que puede elegir el técnico. Con ítems ya revisados no se cambia
-  const plantillas = plantillasOrdenadas(datos, ficha.clinicaId);
-  const checklistFijo = checklistIniciado(ficha);
+  // Checklists que puede elegir el técnico (puede elegir varios). Los de la
+  // ficha que ya no existen en la clínica igual se muestran para poder verlos
+  const plantillas = [
+    ...plantillasOrdenadas(datos, ficha.clinicaId),
+    ...ficha.plantillaIds
+      .map((id, n) => ({ id, nombre: ficha.servicios[n], servicioBase: true }))
+      .filter((p) => !datos.plantillas.some((x) => x.id === p.id)),
+  ];
+  // Un servicio con ítems ya revisados no se puede quitar
+  const servicioFijo = (id) => servicioIniciado(ficha, id);
+  const secciones = seccionesChecklist(ficha);
+  const hechosDe = (s) => s.items.filter((i) => i.ok !== null).length;
+  // Se muestra un checklist a la vez: el elegido o, si no hay (o se quitó),
+  // el primero con ítems pendientes
+  const seccion =
+    secciones.find((s) => s.plantillaId === seccionActiva) ??
+    secciones.find((s) => hechosDe(s) < s.items.length) ??
+    secciones[0];
 
   const revisados = ficha.checklist.filter((i) => i.ok !== null).length;
   const checklistCompleto = revisados === ficha.checklist.length;
@@ -170,6 +191,14 @@ export default function DetalleFicha({ ficha }) {
       fichas: d.fichas.map((f) => (f.id === ficha.id ? fn(f) : f)),
     }));
 
+  const alternarServicio = (id) =>
+    setDatosForm((prev) => ({
+      ...prev,
+      plantillaIds: prev.plantillaIds.includes(id)
+        ? prev.plantillaIds.filter((x) => x !== id)
+        : [...prev.plantillaIds, id],
+    }));
+
   const cambiarDato = (campo) => (e) => {
     setDatosForm({ ...datosForm, [campo]: e.target.value });
     if (campo === "numeroSerie") setConfirmarReingreso(false);
@@ -186,13 +215,18 @@ export default function DetalleFicha({ ficha }) {
     if (!marca || !modelo || !numeroSerie)
       return setErrorDatos("Completa marca, modelo y número de serie.");
     if (!trabajo) return setErrorDatos("Completa el trabajo a realizar.");
-    const plantilla = datos.plantillas.find(
-      (p) => p.id === datosForm.plantillaId,
+    if (datosForm.plantillaIds.length === 0)
+      return setErrorDatos(
+        "Elige al menos un servicio (checklist) para este equipo.",
+      );
+    // Los que se quitan (si no tienen ítems revisados) y los que se agregan
+    const quitados = ficha.plantillaIds.filter(
+      (id) => !datosForm.plantillaIds.includes(id) && !servicioFijo(id),
     );
-    const cambiaChecklist =
-      !checklistFijo && datosForm.plantillaId !== ficha.plantillaId;
-    if (cambiaChecklist && !plantilla)
-      return setErrorDatos("Elige el servicio (checklist) para este equipo.");
+    const agregados = datosForm.plantillaIds
+      .filter((id) => !ficha.plantillaIds.includes(id))
+      .map((id) => datos.plantillas.find((p) => p.id === id))
+      .filter(Boolean);
     if (reingresos.length > 0 && !confirmarReingreso)
       return setErrorDatos(
         "Este número de serie tiene atenciones anteriores. Revisa el historial y marca la confirmación de reingreso.",
@@ -208,17 +242,20 @@ export default function DetalleFicha({ ficha }) {
           : x,
       ),
       // Guardar los datos técnicos pasa la ficha a "En reparación"
-      // Elegir el checklist define el servicio de la ficha (su nombre)
+      // Cada checklist elegido es un servicio de la ficha (su nombre). Los que
+      // siguen elegidos conservan sus resultados
       fichas: d.fichas.map((f) => {
         if (f.id !== ficha.id) return f;
-        const actualizada = {
+        let actualizada = {
           ...f,
           trabajo,
           estado: estadoTrasGuardarDatos(f),
         };
-        return cambiaChecklist
-          ? aplicarPlantilla(actualizada, plantilla)
-          : actualizada;
+        for (const id of quitados)
+          actualizada = quitarPlantilla(actualizada, id);
+        for (const p of agregados)
+          actualizada = aplicarPlantilla(actualizada, p);
+        return actualizada;
       }),
     }));
     setAviso(
@@ -227,15 +264,22 @@ export default function DetalleFicha({ ficha }) {
         : "Datos técnicos guardados.",
     );
     setConfirmarReingreso(false);
+    setDatosForm((prev) => ({
+      ...prev,
+      plantillaIds: [
+        ...ficha.plantillaIds.filter((id) => !quitados.includes(id)),
+        ...agregados.map((p) => p.id),
+      ],
+    }));
     setPestana("checklist");
   };
 
   // Pulsar la opción ya marcada la desmarca: el ítem vuelve a pendiente
-  const cambiarItem = (itemId, clave) =>
+  const cambiarItem = (plantillaId, itemId, clave) =>
     modificar((f) => ({
       ...f,
       checklist: f.checklist.map((i) =>
-        i.itemId !== itemId
+        i.plantillaId !== plantillaId || i.itemId !== itemId
           ? i
           : { ...i, ok: CLAVE(i.ok) === clave ? null : VALOR[clave] },
       ),
@@ -262,14 +306,27 @@ export default function DetalleFicha({ ficha }) {
     );
   };
 
-  const agregarObservacion = (e) => {
-    e.preventDefault();
-    const limpio = texto.trim();
-    if (!limpio) return;
+  // Observación opcional de un ítem del checklist; vacía se borra
+  const guardarNota = (plantillaId, itemId) => {
+    const nota = editandoNota.texto.trim();
     modificar((f) => ({
       ...f,
-      observaciones: [
-        ...f.observaciones,
+      checklist: f.checklist.map((i) => {
+        if (i.plantillaId !== plantillaId || i.itemId !== itemId) return i;
+        const { nota: _anterior, ...resto } = i;
+        return nota ? { ...resto, nota } : resto;
+      }),
+    }));
+    setEditandoNota(null);
+  };
+
+  // Observaciones (internas) y anotaciones (las ve el propietario en la
+  // encuesta) son listas con el mismo formato
+  const agregarNota = (campo) => (limpio) =>
+    modificar((f) => ({
+      ...f,
+      [campo]: [
+        ...f[campo],
         {
           id: crypto.randomUUID(),
           fecha: new Date().toISOString(),
@@ -278,8 +335,9 @@ export default function DetalleFicha({ ficha }) {
         },
       ],
     }));
-    setTexto("");
-  };
+
+  const quitarNota = (campo) => (id) =>
+    modificar((f) => ({ ...f, [campo]: f[campo].filter((n) => n.id !== id) }));
 
   const abrirAccion = (tipo) => {
     setAccion(tipo);
@@ -313,6 +371,11 @@ export default function DetalleFicha({ ficha }) {
       etiqueta: `Observaciones (${ficha.observaciones.length})`,
       disabled: bloqueado,
     },
+    {
+      id: "anotaciones",
+      etiqueta: `Anotaciones (${ficha.anotaciones.length})`,
+      disabled: bloqueado,
+    },
   ];
 
   return (
@@ -344,10 +407,10 @@ export default function DetalleFicha({ ficha }) {
             </div>
             <div>
               <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Servicio
+                {ficha.servicios.length > 1 ? "Servicios" : "Servicio"}
               </dt>
               <dd className="mt-0.5 text-slate-800">
-                {ficha.servicio || "Por definir"}
+                {textoServicios(ficha) || "Por definir"}
               </dd>
             </div>
             {equipo?.accesorios && (
@@ -524,32 +587,53 @@ export default function DetalleFicha({ ficha }) {
                 </div>
               )}
 
-              <Campo
-                as="select"
-                etiqueta="Servicio (checklist)"
-                value={datosForm.plantillaId}
-                onChange={cambiarDato("plantillaId")}
-                disabled={checklistFijo}
-                ayuda={
-                  checklistFijo
-                    ? "El checklist ya tiene ítems revisados, por eso no se puede cambiar."
-                    : ficha.plantillaId
-                      ? "Puedes cambiarlo mientras no revises ningún ítem del checklist."
-                      : "El propietario no eligió servicio. Elige el checklist que corresponde a este equipo."
-                }
-              >
-                <option value="">Selecciona...</option>
-                {ficha.plantillaId &&
-                  !plantillas.some((p) => p.id === ficha.plantillaId) && (
-                    <option value={ficha.plantillaId}>{ficha.servicio}</option>
-                  )}
-                {plantillas.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.nombre}
-                    {!esPlantillaDeServicio(p) && " (checklist adicional)"}
-                  </option>
-                ))}
-              </Campo>
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-semibold text-slate-900">
+                  Servicios (checklists)
+                </legend>
+                <p className="text-xs text-slate-600">
+                  {ficha.plantillaIds.length > 0
+                    ? "Puedes agregar servicios. Un servicio solo se puede quitar mientras no revises ningún ítem de su checklist."
+                    : "El propietario no eligió servicio. Elige uno o más checklists para este equipo."}
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {plantillas.map((p) => {
+                    const fijo = servicioFijo(p.id);
+                    return (
+                      <label
+                        key={p.id}
+                        className={`flex min-h-11 items-center gap-3 rounded-control border border-slate-200 bg-white p-3 ${
+                          fijo ? "cursor-not-allowed" : "cursor-pointer hover:bg-slate-50"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 shrink-0"
+                          checked={datosForm.plantillaIds.includes(p.id)}
+                          disabled={fijo}
+                          onChange={() => alternarServicio(p.id)}
+                        />
+                        <span>
+                          <span className="font-medium text-slate-800">
+                            {p.nombre}
+                          </span>
+                          {!esPlantillaDeServicio(p) && (
+                            <span className="text-slate-500">
+                              {" "}
+                              (checklist adicional)
+                            </span>
+                          )}
+                          {fijo && (
+                            <span className="block text-xs text-slate-500">
+                              Tiene ítems revisados, no se puede quitar.
+                            </span>
+                          )}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
 
               <Campo
                 as="textarea"
@@ -595,10 +679,10 @@ export default function DetalleFicha({ ficha }) {
               </div>
               <div className="sm:col-span-2">
                 <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Servicio
+                  Servicios
                 </dt>
                 <dd className="mt-0.5 text-slate-800">
-                  {ficha.servicio || "Por definir"}
+                  {textoServicios(ficha) || "Por definir"}
                 </dd>
               </div>
               <div className="sm:col-span-2">
@@ -623,111 +707,154 @@ export default function DetalleFicha({ ficha }) {
       )}
 
       {pestana === "checklist" && (
-        <section role="tabpanel" className="space-y-3">
-          <ul className="space-y-3">
-            {ficha.checklist.map((i) => {
-              const valorActual = CLAVE(i.ok);
-              return (
-                <li
-                  key={i.itemId}
-                  className="rounded-control border border-slate-200 bg-white p-3 sm:p-4"
-                >
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="font-medium text-slate-800">
-                      {i.texto}
-                      {valorActual === null && (
-                        <span className="ml-2 text-xs font-normal text-slate-500">
-                          Pendiente
-                        </span>
-                      )}
-                    </p>
-                    <div
-                      role="group"
-                      aria-label={`Resultado: ${i.texto}`}
-                      className="grid grid-cols-3 gap-1.5 sm:w-auto"
-                    >
-                      {OPCIONES_CHECKLIST.map(
-                        ({ clave, texto, Icono, activo }) => {
-                          const seleccionado = valorActual === clave;
-                          return (
-                            <button
-                              key={clave}
-                              type="button"
-                              aria-pressed={seleccionado}
-                              aria-label={`${texto}: ${i.texto}`}
-                              disabled={!editable}
-                              onClick={() => cambiarItem(i.itemId, clave)}
-                              className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control border px-2 py-2 text-xs font-semibold leading-tight transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${
-                                seleccionado
-                                  ? activo
-                                  : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
-                              }`}
-                            >
-                              {createElement(Icono, {
-                                className: "h-4 w-4 shrink-0",
-                              })}
-                              <span className="text-center">{texto}</span>
-                            </button>
-                          );
-                        },
-                      )}
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-            {ficha.checklist.length === 0 && (
-              <li>
-                <Alerta variante="info">
-                  Esta ficha no tiene ítems de checklist.
-                </Alerta>
-              </li>
-            )}
-          </ul>
+        <section role="tabpanel" className="space-y-4">
+          {secciones.length > 1 && (
+            <Campo
+              as="select"
+              etiqueta="Checklist en ejecución"
+              value={seccion.plantillaId}
+              onChange={(e) => setSeccionActiva(e.target.value)}
+            >
+              {secciones.map((s) => (
+                <option key={s.plantillaId} value={s.plantillaId}>
+                  {s.nombre} ({hechosDe(s)}/{s.items.length})
+                  {s.items.length > 0 &&
+                    hechosDe(s) === s.items.length &&
+                    " ✓ completo"}
+                </option>
+              ))}
+            </Campo>
+          )}
+          {seccion && [seccion].map((s) => {
+            const hechos = hechosDe(s);
+            return (
+              <div key={s.plantillaId} className="space-y-3">
+                <h3 className="flex items-baseline justify-between gap-2 border-b border-slate-200 pb-1.5 font-semibold text-slate-900">
+                  <span>{s.nombre}</span>
+                  <span className="text-xs font-normal text-slate-500">
+                    {hechos}/{s.items.length}
+                  </span>
+                </h3>
+                <ul className="space-y-3">
+                  {s.items.map((i) => {
+                    const valorActual = CLAVE(i.ok);
+                    return (
+                      <li
+                        key={i.itemId}
+                        className="rounded-control border border-slate-200 bg-white p-3 sm:p-4"
+                      >
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <p className="font-medium text-slate-800">
+                            {i.texto}
+                            {valorActual === null && (
+                              <span className="ml-2 text-xs font-normal text-slate-500">
+                                Pendiente
+                              </span>
+                            )}
+                          </p>
+                          <div
+                            role="group"
+                            aria-label={`Resultado: ${i.texto} (${s.nombre})`}
+                            className="grid grid-cols-3 gap-1.5 sm:w-auto"
+                          >
+                            {OPCIONES_CHECKLIST.map(
+                              ({ clave, texto, Icono, activo }) => {
+                                const seleccionado = valorActual === clave;
+                                return (
+                                  <button
+                                    key={clave}
+                                    type="button"
+                                    aria-pressed={seleccionado}
+                                    aria-label={`${texto}: ${i.texto}`}
+                                    disabled={!editable}
+                                    onClick={() => {
+                                      // Fija el checklist para que no salte
+                                      // al siguiente al completarlo
+                                      setSeccionActiva(s.plantillaId);
+                                      cambiarItem(s.plantillaId, i.itemId, clave);
+                                    }}
+                                    className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control border px-2 py-2 text-xs font-semibold leading-tight transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${
+                                      seleccionado
+                                        ? activo
+                                        : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+                                    }`}
+                                  >
+                                    {createElement(Icono, {
+                                      className: "h-4 w-4 shrink-0",
+                                    })}
+                                    <span className="text-center">{texto}</span>
+                                  </button>
+                                );
+                              },
+                            )}
+                          </div>
+                        </div>
+                        <NotaItem
+                          item={i}
+                          editable={editable}
+                          editando={
+                            editandoNota?.clave === `${s.plantillaId}:${i.itemId}`
+                              ? editandoNota
+                              : null
+                          }
+                          onEditar={() =>
+                            setEditandoNota({
+                              clave: `${s.plantillaId}:${i.itemId}`,
+                              texto: i.nota ?? "",
+                            })
+                          }
+                          onCambiar={(texto) =>
+                            setEditandoNota((prev) => ({ ...prev, texto }))
+                          }
+                          onGuardar={() => guardarNota(s.plantillaId, i.itemId)}
+                          onCancelar={() => setEditandoNota(null)}
+                        />
+                      </li>
+                    );
+                  })}
+                  {s.items.length === 0 && (
+                    <li className="text-slate-600">
+                      Este checklist no tiene ítems.
+                    </li>
+                  )}
+                </ul>
+              </div>
+            );
+          })}
+          {secciones.length === 0 && (
+            <Alerta variante="info">Esta ficha no tiene servicios.</Alerta>
+          )}
         </section>
       )}
 
       {pestana === "observaciones" && (
-        <section role="tabpanel" className="space-y-4">
-          <ul className="space-y-2">
-            {ficha.observaciones.map((o) => (
-              <li
-                key={o.id}
-                className="rounded-control border border-slate-200 bg-white p-3"
-              >
-                <p className="text-slate-800">{o.texto}</p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {nombreUsuario(o.autorId)} ·{" "}
-                  {new Date(o.fecha).toLocaleString("es-CL")}
-                </p>
-              </li>
-            ))}
-            {ficha.observaciones.length === 0 && (
-              <li className="text-slate-600">Sin observaciones.</li>
-            )}
-          </ul>
+        <ListaNotas
+          notas={ficha.observaciones}
+          editable={editable}
+          nombreUsuario={nombreUsuario}
+          ayuda="Notas internas del equipo técnico: el propietario no las ve."
+          vacio="Sin observaciones."
+          etiqueta="Nueva observación"
+          placeholder="Escribe una observación"
+          boton="Agregar observación"
+          onAgregar={agregarNota("observaciones")}
+        />
+      )}
 
-          {editable && (
-            <form onSubmit={agregarObservacion} className="space-y-3">
-              <Campo
-                as="textarea"
-                etiqueta="Nueva observación"
-                rows={3}
-                maxLength={500}
-                placeholder="Escribe una observación"
-                value={texto}
-                onChange={(e) => setTexto(e.target.value)}
-                aria-label="Nueva observación"
-                autoComplete="off"
-              />
-              <div className="flex justify-end">
-                <Boton type="submit" bloque className="sm:w-auto">
-                  Agregar observación
-                </Boton>
-              </div>
-            </form>
-          )}
-        </section>
+      {pestana === "anotaciones" && (
+        <ListaNotas
+          titulo="Anotaciones para el propietario"
+          notas={ficha.anotaciones}
+          editable={editable}
+          nombreUsuario={nombreUsuario}
+          ayuda="El propietario las verá en la encuesta de satisfacción al retirar su equipo. Escribe recomendaciones o indicaciones claras, sin datos internos."
+          vacio="Sin anotaciones."
+          etiqueta="Nueva anotación"
+          placeholder="Ej. Le recomendamos respaldar sus archivos una vez al mes."
+          boton="Agregar anotación"
+          onAgregar={agregarNota("anotaciones")}
+          onQuitar={quitarNota("anotaciones")}
+        />
       )}
 
       {/* Cerrar la ficha: el trabajo terminó y el equipo queda Listo.
@@ -882,5 +1009,145 @@ export default function DetalleFicha({ ficha }) {
         </section>
       )}
     </div>
+  );
+}
+
+// Observación opcional bajo un ítem del checklist
+function NotaItem({
+  item,
+  editable,
+  editando,
+  onEditar,
+  onCambiar,
+  onGuardar,
+  onCancelar,
+}) {
+  if (editando)
+    return (
+      <div className="mt-3 space-y-2">
+        <Campo
+          as="textarea"
+          etiqueta="Observación (opcional)"
+          aria-label={`Observación: ${item.texto}`}
+          rows={2}
+          maxLength={300}
+          value={editando.texto}
+          onChange={(e) => onCambiar(e.target.value)}
+          placeholder="Opcional. Ej. Se cambió el ventilador por uno nuevo."
+          autoComplete="off"
+          autoFocus
+        />
+        <div className="flex gap-2">
+          <Boton tamano="sm" onClick={onGuardar}>
+            Guardar
+          </Boton>
+          <Boton variante="secundario" tamano="sm" onClick={onCancelar}>
+            Cancelar
+          </Boton>
+        </div>
+      </div>
+    );
+
+  return (
+    <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
+      {item.nota && (
+        <p className="text-slate-600">
+          <span className="font-semibold text-slate-700">Observación:</span>{" "}
+          {item.nota}
+        </p>
+      )}
+      {editable && (
+        <button
+          type="button"
+          onClick={onEditar}
+          aria-label={`${item.nota ? "Editar" : "Agregar"} observación: ${item.texto}`}
+          className="min-h-8 font-semibold text-inacap-oscuro underline decoration-inacap/40 underline-offset-2 hover:decoration-inacap"
+        >
+          {item.nota ? "Editar observación" : "Agregar observación"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// Lista de notas con autor y fecha, y formulario para agregar una nueva
+function ListaNotas({
+  titulo,
+  notas,
+  editable,
+  nombreUsuario,
+  ayuda,
+  vacio,
+  etiqueta,
+  placeholder,
+  boton,
+  onAgregar,
+  onQuitar,
+}) {
+  const [texto, setTexto] = useState("");
+
+  const agregar = (e) => {
+    e.preventDefault();
+    const limpio = texto.trim();
+    if (!limpio) return;
+    onAgregar(limpio);
+    setTexto("");
+  };
+
+  return (
+    <section role="tabpanel" className="space-y-4">
+      <div className="space-y-1">
+        {titulo && <h3 className="font-semibold text-slate-900">{titulo}</h3>}
+        <p className="text-xs text-slate-600">{ayuda}</p>
+      </div>
+
+      <ul className="space-y-2">
+        {notas.map((o) => (
+          <li
+            key={o.id}
+            className="flex items-start justify-between gap-3 rounded-control border border-slate-200 bg-white p-3"
+          >
+            <div>
+              <p className="text-slate-800">{o.texto}</p>
+              <p className="mt-1 text-xs text-slate-500">
+                {nombreUsuario(o.autorId)} ·{" "}
+                {new Date(o.fecha).toLocaleString("es-CL")}
+              </p>
+            </div>
+            {editable && onQuitar && (
+              <Boton
+                variante="secundario"
+                tamano="sm"
+                onClick={() => onQuitar(o.id)}
+                aria-label={`Quitar: ${o.texto}`}
+              >
+                Quitar
+              </Boton>
+            )}
+          </li>
+        ))}
+        {notas.length === 0 && <li className="text-slate-600">{vacio}</li>}
+      </ul>
+
+      {editable && (
+        <form onSubmit={agregar} className="space-y-3">
+          <Campo
+            as="textarea"
+            etiqueta={etiqueta}
+            rows={3}
+            maxLength={500}
+            placeholder={placeholder}
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            autoComplete="off"
+          />
+          <div className="flex justify-end">
+            <Boton type="submit" bloque className="sm:w-auto">
+              {boton}
+            </Boton>
+          </div>
+        </form>
+      )}
+    </section>
   );
 }

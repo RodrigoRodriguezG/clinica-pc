@@ -1,8 +1,8 @@
 import { SERVICIOS, plantillasBaseDe } from "../constantes.js";
 import { normalizar } from "./texto.js";
 
-// Cada checklist pertenece a una clínica y representa un servicio: el
-// servicio de la ficha es el nombre del checklist elegido.
+// Cada checklist pertenece a una clínica y representa un servicio: los
+// servicios de la ficha son los nombres de los checklists elegidos.
 
 export const esPlantillaDeServicio = (plantilla) =>
   Boolean(plantilla?.servicioBase);
@@ -51,18 +51,48 @@ export const plantillasBaseFaltantes = (plantillas, clinicaId) =>
       ),
   );
 
-// La ficha toma el checklist: su servicio y una copia de los ítems
-export const aplicarPlantilla = (ficha, plantilla) => ({
-  ...ficha,
-  plantillaId: plantilla.id,
-  servicio: plantilla.nombre,
-  checklist: plantilla.items.map((i) => ({
-    itemId: i.id,
-    texto: i.texto,
-    ok: null,
-  })),
-});
+// Una ficha puede tener varios servicios: cada uno agrega su nombre y una
+// copia de los ítems de su checklist (marcados con el checklist de origen)
+export const aplicarPlantilla = (ficha, plantilla) =>
+  ficha.plantillaIds.includes(plantilla.id)
+    ? ficha
+    : {
+        ...ficha,
+        plantillaIds: [...ficha.plantillaIds, plantilla.id],
+        servicios: [...ficha.servicios, plantilla.nombre],
+        checklist: [
+          ...ficha.checklist,
+          ...plantilla.items.map((i) => ({
+            plantillaId: plantilla.id,
+            itemId: i.id,
+            texto: i.texto,
+            ok: null,
+          })),
+        ],
+      };
 
-// Con algún ítem ya revisado el checklist no se puede cambiar
-export const checklistIniciado = (ficha) =>
-  ficha.checklist.some((i) => i.ok !== null);
+// Saca un servicio de la ficha junto con sus ítems
+export const quitarPlantilla = (ficha, plantillaId) => {
+  const n = ficha.plantillaIds.indexOf(plantillaId);
+  if (n === -1) return ficha;
+  return {
+    ...ficha,
+    plantillaIds: ficha.plantillaIds.filter((_, k) => k !== n),
+    servicios: ficha.servicios.filter((_, k) => k !== n),
+    checklist: ficha.checklist.filter((i) => i.plantillaId !== plantillaId),
+  };
+};
+
+// Con algún ítem ya revisado, ese servicio no se puede quitar
+export const servicioIniciado = (ficha, plantillaId) =>
+  ficha.checklist.some((i) => i.plantillaId === plantillaId && i.ok !== null);
+
+// Ítems de la ficha agrupados por servicio, en el orden en que se eligieron
+export const seccionesChecklist = (ficha) =>
+  ficha.plantillaIds.map((plantillaId, n) => ({
+    plantillaId,
+    nombre: ficha.servicios[n],
+    items: ficha.checklist.filter((i) => i.plantillaId === plantillaId),
+  }));
+
+export const textoServicios = (ficha) => (ficha.servicios ?? []).join(", ");

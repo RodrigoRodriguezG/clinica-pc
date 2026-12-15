@@ -7,13 +7,22 @@ import {
 
 const PLANTILLA = Object.fromEntries(PLANTILLAS_SERVICIO.map((p) => [p.id, p]));
 
-// Checklist de una ficha de ejemplo: los ítems del servicio con su resultado
-const checklistDe = (plantillaId, resultados) =>
-  PLANTILLA[plantillaId].items.map((i, n) => ({
-    itemId: i.id,
-    texto: i.texto,
-    ok: resultados[n],
-  }));
+// Servicios de una ficha de ejemplo: por cada uno, [checklist base, resultados
+// de sus ítems, observaciones por ítem opcionales]. Los ids apuntan a la copia
+// del checklist en la clínica.
+const serviciosDe = (clinicaId, servicios) => ({
+  plantillaIds: servicios.map(([base]) => `${base}-${clinicaId}`),
+  servicios: servicios.map(([base]) => PLANTILLA[base].nombre),
+  checklist: servicios.flatMap(([base, resultados, notas = {}]) =>
+    PLANTILLA[base].items.map((i, n) => ({
+      plantillaId: `${base}-${clinicaId}`,
+      itemId: i.id,
+      texto: i.texto,
+      ok: resultados[n],
+      ...(notas[i.id] && { nota: notas[i.id] }),
+    })),
+  ),
+});
 
 const permisosBase = (id) => [
   ...ROLES_BASE.find((r) => r.id === id).permisos,
@@ -366,9 +375,9 @@ export const crearDatosIniciales = () => ({
       diagnostico: "No enciende; fuente de poder dañada.",
       trabajo: "Reemplazar fuente de poder y probar arranque.",
       estado: "Entregado",
-      plantillaId: "pl-fisica-c0",
-      servicio: PLANTILLA["pl-fisica"].nombre,
-      checklist: checklistDe("pl-fisica", [true, true, true, true, true, false]),
+      ...serviciosDe("c0", [
+        ["pl-fisica", [true, true, true, true, true, false]],
+      ]),
       observaciones: [
         {
           id: "o1",
@@ -381,6 +390,22 @@ export const crearDatosIniciales = () => ({
           fecha: "2025-10-09T15:10:00.000Z",
           autorId: "u5",
           texto: "El mouse USB no responde; se recomienda cambiarlo.",
+        },
+      ],
+      // Lo que verá el propietario en la encuesta al retirar su equipo
+      anotaciones: [
+        {
+          id: "a1",
+          fecha: "2025-10-09T16:20:00.000Z",
+          autorId: "u5",
+          texto: "El mouse USB no funciona: le recomendamos reemplazarlo.",
+        },
+        {
+          id: "a2",
+          fecha: "2025-10-09T16:25:00.000Z",
+          autorId: "u4",
+          texto:
+            "Conecte el equipo a una regleta con protección contra sobrecargas para cuidar la nueva fuente de poder.",
         },
       ],
       creada: "2025-10-09T10:15:00.000Z",
@@ -397,10 +422,11 @@ export const crearDatosIniciales = () => ({
       diagnostico: "Lentitud general al iniciar.",
       trabajo: "Revisar disco y limpiar programas de inicio.",
       estado: "En reparación",
-      plantillaId: "pl-logica-c1",
-      servicio: PLANTILLA["pl-logica"].nombre,
-      checklist: checklistDe("pl-logica", [true, null, null, null, null, null]),
+      ...serviciosDe("c1", [
+        ["pl-logica", [true, null, null, null, null, null]],
+      ]),
       observaciones: [],
+      anotaciones: [],
       creada: "2026-11-10T10:00:00.000Z",
       cerrada: null,
     },
@@ -414,10 +440,15 @@ export const crearDatosIniciales = () => ({
       diagnostico: "No enciende la pantalla; posible falla de inverter.",
       trabajo: "Revisar pantalla y reemplazar cable flex si es necesario.",
       estado: "En reparación",
-      plantillaId: "pl-fisica-c1",
-      servicio: PLANTILLA["pl-fisica"].nombre,
-      checklist: checklistDe("pl-fisica", [false, true, null, null, true, null]),
+      ...serviciosDe("c1", [
+        [
+          "pl-fisica",
+          [false, true, null, null, true, null],
+          { fs1: "Enciende, pero la pantalla queda en negro." },
+        ],
+      ]),
       observaciones: [],
+      anotaciones: [],
       creada: "2026-11-09T15:10:00.000Z",
       cerrada: null,
     },
@@ -431,10 +462,13 @@ export const crearDatosIniciales = () => ({
       diagnostico: "Equipo lento y con ventilador ruidoso.",
       trabajo: "Limpieza interna, cambio de pasta térmica y optimización.",
       estado: "Listo",
-      plantillaId: "pl-logica-c1",
-      servicio: PLANTILLA["pl-logica"].nombre,
-      checklist: checklistDe("pl-logica", [true, true, true, true, true, true]),
+      // Dos servicios: limpieza física y optimización del sistema
+      ...serviciosDe("c1", [
+        ["pl-fisica", [true, true, true, true, true, true]],
+        ["pl-logica", [true, true, true, true, true, true]],
+      ]),
       observaciones: [],
+      anotaciones: [],
       creada: "2026-11-10T09:45:00.000Z",
       cerrada: null,
     },
@@ -448,11 +482,12 @@ export const crearDatosIniciales = () => ({
       diagnostico: "Formateo solicitado por el propietario.",
       trabajo: "Respaldo de archivos y formateo con Windows 11.",
       estado: "Recibido",
-      // El propietario eligió "Otro": el técnico elige el checklist
-      plantillaId: null,
-      servicio: "",
+      // El propietario eligió "Otro": el técnico elige los checklists
+      plantillaIds: [],
+      servicios: [],
       checklist: [],
       observaciones: [],
+      anotaciones: [],
       creada: "2026-11-11T16:30:00.000Z",
       cerrada: null,
     },
@@ -466,10 +501,11 @@ export const crearDatosIniciales = () => ({
       diagnostico: "Muy lento y con ventanas emergentes de publicidad.",
       trabajo: "Análisis antimalware y limpieza de programas de inicio.",
       estado: "En reparación",
-      plantillaId: "pl-logica-c2",
-      servicio: PLANTILLA["pl-logica"].nombre,
-      checklist: checklistDe("pl-logica", [true, true, null, null, null, null]),
+      ...serviciosDe("c2", [
+        ["pl-logica", [true, true, null, null, null, null]],
+      ]),
       observaciones: [],
+      anotaciones: [],
       creada: "2026-11-12T10:20:00.000Z",
       cerrada: null,
     },

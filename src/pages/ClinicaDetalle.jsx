@@ -94,7 +94,7 @@ export default function ClinicaDetalle() {
   // Todo lo que ocurrió en esta clínica
   const fichas = datos.fichas.filter((f) => f.clinicaId === clinica.id);
   const serviciosAtendidos = [
-    ...new Set(fichas.map((f) => f.servicio).filter(Boolean)),
+    ...new Set(fichas.flatMap((f) => f.servicios)),
   ];
 
   // Participantes: recepcionistas y técnicos que aparecen en las fichas

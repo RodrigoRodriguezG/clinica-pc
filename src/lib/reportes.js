@@ -3,6 +3,7 @@ import { notaPromedio, porcentaje, respuestaDeFicha } from "./encuestas.js";
 import { fechaLocal, formatearFecha } from "./fechas.js";
 import { descargarLibroXlsx } from "./importacion.js";
 import { nombreClinica } from "./clinicas.js";
+import { textoServicios } from "./checklists.js";
 
 // Informes de equipos (RF-14). Una fila por ficha (atención), con los datos
 // del equipo. Solo se usa la comuna del propietario: los reportes no incluyen
@@ -14,7 +15,7 @@ const SIN_DATO = "Sin dato";
 export const DIMENSIONES = [
   { campo: "marca", titulo: "Por marca" },
   { campo: "tipo", titulo: "Por tipo de equipo" },
-  { campo: "servicio", titulo: "Por servicio" },
+  { campo: "servicios", titulo: "Por servicio" },
   { campo: "estado", titulo: "Por estado" },
   { campo: "comuna", titulo: "Por comuna del propietario" },
 ];
@@ -39,7 +40,10 @@ export function filasReporte(datos, idsClinicas) {
         marca: equipo?.marca?.trim() || SIN_DATO,
         modelo: equipo?.modelo ?? "",
         numeroSerie: equipo?.numeroSerie ?? "",
-        servicio: f.servicio || SIN_DATO,
+        // Una ficha puede tener varios servicios: en el detalle van juntos
+        // y en el conteo "Por servicio" cada uno suma por separado
+        servicio: textoServicios(f) || SIN_DATO,
+        servicios: f.servicios.length > 0 ? f.servicios : [SIN_DATO],
         estado: f.estado,
         comuna: propietario?.comuna || SIN_DATO,
         tecnicos: f.tecnicosIds
@@ -52,11 +56,13 @@ export function filasReporte(datos, idsClinicas) {
     });
 }
 
-// [{ valor, cantidad }] de mayor a menor; "Sin dato" siempre al final
+// [{ valor, cantidad }] de mayor a menor; "Sin dato" siempre al final.
+// Si el campo es una lista, cada valor de la lista suma uno
 export function contarPor(filas, campo) {
   const cuenta = new Map();
   for (const fila of filas)
-    cuenta.set(fila[campo], (cuenta.get(fila[campo]) ?? 0) + 1);
+    for (const valor of [fila[campo]].flat())
+      cuenta.set(valor, (cuenta.get(valor) ?? 0) + 1);
   return [...cuenta]
     .map(([valor, cantidad]) => ({ valor, cantidad }))
     .sort(
