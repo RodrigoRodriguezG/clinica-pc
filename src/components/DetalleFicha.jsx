@@ -24,6 +24,7 @@ import {
   registrarVerificacionInicial,
   registrarVerificacionFinal,
   registrarContacto,
+  registrarPruebaConjunta,
   checklistCompleto,
   puedeCerrarFicha,
 } from "../lib/fichas.js";
@@ -44,6 +45,7 @@ import { clinicaDeFicha, mismaSede } from "../lib/sedes.js";
 import AtencionAnterior from "./AtencionAnterior.jsx";
 import ContactosFicha from "./ContactosFicha.jsx";
 import EncuestaFicha from "./EncuestaFicha.jsx";
+import PruebaConjunta from "./PruebaConjunta.jsx";
 import TablaChecklist from "./TablaChecklist.jsx";
 import VerificacionEquipo from "./VerificacionEquipo.jsx";
 import Alerta from "./ui/Alerta.jsx";
@@ -283,6 +285,9 @@ export default function DetalleFicha({ ficha, onRechazada }) {
 
   const agregarContacto = (contacto) =>
     modificar((f) => registrarContacto(f, usuario.id, contacto));
+
+  const guardarPrueba = (form) =>
+    modificar((f) => registrarPruebaConjunta(f, usuario.id, form));
 
   const guardarFinal = (resultados) => {
     modificar((f) => registrarVerificacionFinal(f, usuario.id, resultados));
@@ -908,6 +913,15 @@ export default function DetalleFicha({ ficha, onRechazada }) {
           editable={entregable}
           nombreUsuario={nombreUsuario}
           onAgregar={agregarContacto}
+        />
+      )}
+
+      {(entregable || ficha.pruebaConjunta) && (
+        <PruebaConjunta
+          ficha={ficha}
+          editable={entregable}
+          nombreUsuario={nombreUsuario}
+          onGuardar={guardarPrueba}
         />
       )}
 

@@ -69,6 +69,7 @@ export default function FormularioFicha({
       verificacionInicial: null,
       verificacionFinal: null,
       contactos: [],
+      pruebaConjunta: null,
       creada: new Date().toISOString(),
       cerrada: null,
     };

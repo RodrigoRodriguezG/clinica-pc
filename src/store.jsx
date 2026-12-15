@@ -161,6 +161,7 @@ const migrar = (datos) =>
           verificacionInicial: f.verificacionInicial ?? null,
           verificacionFinal: f.verificacionFinal ?? null,
           contactos: f.contactos ?? [],
+          pruebaConjunta: f.pruebaConjunta ?? null,
         };
         return ficha.estado === "Entregado" && !ficha.tokenEncuesta
           ? { ...ficha, tokenEncuesta: crypto.randomUUID() }

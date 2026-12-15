@@ -11,7 +11,11 @@ import {
 } from "../constantes.js";
 import { clinicaCerrada } from "./clinicas.js";
 import { puede } from "./permisos.js";
-import { nuevoContacto } from "./entrega.js";
+import {
+  nuevaPruebaConjunta,
+  nuevoContacto,
+  resumenPruebaConjunta,
+} from "./entrega.js";
 import { clinicaDeFicha, puedeClinica, tieneAlcance } from "./sedes.js";
 import { crearVerificacion, resumenVerificacion } from "./verificaciones.js";
 
@@ -210,6 +214,19 @@ export const registrarContacto = (ficha, tecnicoId, contacto) => ({
   contactos: [...ficha.contactos, nuevoContacto(tecnicoId, contacto)],
 });
 
+// Paso 8: el propietario prueba su equipo con el técnico antes de llevárselo
+export function registrarPruebaConjunta(ficha, tecnicoId, form) {
+  const pruebaConjunta = nuevaPruebaConjunta(tecnicoId, form);
+  return {
+    ...ficha,
+    pruebaConjunta,
+    observaciones: [
+      ...ficha.observaciones,
+      nuevaObservacion(tecnicoId, resumenPruebaConjunta(pruebaConjunta)),
+    ],
+  };
+}
+
 // El propietario retiró su equipo: la atención termina. Se crea el token de
 // la encuesta de satisfacción, que el propietario responde por QR
 export const entregarFicha = (ficha, tecnicoId) => ({
@@ -234,11 +251,12 @@ export const cerrarAnticipadamente = (ficha, tecnicoId, motivo) => ({
 
 // El técnico olvidó algo: la ficha vuelve a estar en trabajo, sin perder nada.
 // Sin datos técnicos guardados (cierre anticipado temprano) vuelve a "Recibido".
-// Se volverá a trabajar en el equipo: la verificación final ya no vale (su
-// resumen queda en las observaciones)
+// Se volverá a trabajar en el equipo: la verificación final y la prueba
+// conjunta ya no valen (su resumen queda en las observaciones)
 export const reabrirFicha = (ficha, tecnicoId, motivo) => ({
   ...ficha,
   verificacionFinal: null,
+  pruebaConjunta: null,
   contactos: ficha.contactos.map((c) => ({ ...c, anterior: true })),
   estado:
     ficha.trabajo && ficha.plantillaIds.length > 0
