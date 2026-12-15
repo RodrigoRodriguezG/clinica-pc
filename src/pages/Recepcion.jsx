@@ -4,7 +4,7 @@ import { useApp } from "../store.jsx";
 import { ESTADO_POR_REASIGNAR } from "../constantes.js";
 import { limpiarRut, enmascararRut } from "../lib/rut.js";
 import { comunaYSector, normalizar, nombreCompleto } from "../lib/texto.js";
-import { estaAbierta, fichasDeEquipo } from "../lib/fichas.js";
+import { estaAbierta, fichasDeEquipo, propietarioDeFicha } from "../lib/fichas.js";
 import { clinicasDeTrabajo, nombreClinica } from "../lib/clinicas.js";
 import { perteneceATodas, sedeDeClinica } from "../lib/sedes.js";
 import { ordenarFilas } from "../lib/orden.js";
@@ -30,6 +30,7 @@ import BarraFiltros from "../components/ui/BarraFiltros.jsx";
 import Chips from "../components/ui/Chips.jsx";
 import {
   IconoClinicas,
+  IconoFichas,
   IconoFlechaIzquierda,
   IconoInscripcion,
   IconoMonitor,
@@ -117,10 +118,9 @@ export default function Recepcion() {
   const abiertaAhora = (f) => estaAbierta(datos, f);
 
   const [busqueda, setBusqueda] = useState("");
-  // 'por-recibir', 'recibidos' o 'todos'
-  const [filtro, setFiltro] = useState("por-recibir");
+  // 'por-recibir', 'recibidos', 'todos' o 'por-reasignar' (fichas)
+  const [filtroElegido, setFiltro] = useState("por-recibir");
   const [verAusentes, setVerAusentes] = useState(false);
-  const [verPorReasignar, setVerPorReasignar] = useState(false);
   const [equipoElegido, setEquipoElegido] = useState(null);
   const [verAnterior, setVerAnterior] = useState(null);
   const [creada, setCreada] = useState(null);
@@ -234,21 +234,38 @@ export default function Recepcion() {
         (f) => f.estado === ESTADO_POR_REASIGNAR && f.clinicaId === clinica.id,
       )
     : [];
+  // Ese filtro solo existe mientras haya fichas: al reasignar la última se
+  // vuelve a "Por recibir"
+  const filtro =
+    filtroElegido === "por-reasignar" && porReasignar.length === 0
+      ? "por-recibir"
+      : filtroElegido;
+  const viendoFichas = filtro === "por-reasignar";
 
   const q = normalizar(busqueda.trim());
   const qRut = limpiarRut(busqueda);
+  const coincide = (p) =>
+    normalizar(nombreCompleto(p)).includes(q) ||
+    (qRut.length >= 3 && limpiarRut(p.rut).includes(qRut));
+  const fichasMostradas = porReasignar.filter((f) => {
+    if (!q) return true;
+    const dueno = propietarioDeFicha(datos, f);
+    const equipo = datos.equipos.find((e) => e.id === f.equipoId);
+    return (
+      normalizar(`${f.numero} ${equipo?.numeroEquipo}`).includes(q) ||
+      Boolean(dueno && coincide(dueno))
+    );
+  });
   const lista = propietariosSede
     .filter((p) => {
       if (estaAusente(p, clinica?.id) && !verAusentes) return false;
       if (filtro === "por-recibir" && pendientesDe(p.id) === 0) return false;
       if (filtro === "recibidos" && !tieneRecibidos(p.id)) return false;
       if (!q) return true;
-      const porNombre = normalizar(nombreCompleto(p)).includes(q);
-      const porRut = qRut.length >= 3 && limpiarRut(p.rut).includes(qRut);
       const porEquipo = equiposDe(p.id).some((e) =>
         normalizar(e.numeroEquipo).includes(q),
       );
-      return porNombre || porRut || porEquipo;
+      return coincide(p) || porEquipo;
     })
     .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
 
@@ -506,35 +523,11 @@ export default function Recepcion() {
         </Alerta>
       )}
 
-      {!propietario && porReasignar.length > 0 && (
-        <Seccion
-          titulo="Fichas por reasignar"
-          contador={porReasignar.length}
-          centrada
-          className="rounded-xl border border-amber-200 bg-aviso-tenue/60 px-4 py-2"
-          acciones={
-            <Boton
-              variante="secundario"
-              tamano="sm"
-              aria-expanded={verPorReasignar}
-              onClick={() => setVerPorReasignar(!verPorReasignar)}
-            >
-              {verPorReasignar ? "Ocultar" : "Ver fichas"}
-            </Boton>
-          }
-        >
-          {verPorReasignar && (
-            <ul className="mb-2 divide-y divide-slate-100 rounded-control border border-slate-200 bg-white">
-              {porReasignar.map((f) => (
-                <ReasignarFicha key={f.id} ficha={f} clinica={clinica} />
-              ))}
-            </ul>
-          )}
-        </Seccion>
-      )}
-
       {!propietario && (clinica || !eligeClinica) && (
-        <Seccion titulo="Propietarios inscritos" contador={lista.length}>
+        <Seccion
+          titulo={viendoFichas ? "Fichas por reasignar" : "Propietarios inscritos"}
+          contador={viendoFichas ? fichasMostradas.length : lista.length}
+        >
           <BarraFiltros
             chips={
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -546,9 +539,18 @@ export default function Recepcion() {
                     { valor: "por-recibir", texto: "Por recibir" },
                     { valor: "recibidos", texto: "Recibidos" },
                     { valor: "todos", texto: "Todos" },
+                    ...(porReasignar.length > 0
+                      ? [
+                          {
+                            valor: "por-reasignar",
+                            texto: `Por reasignar (${porReasignar.length})`,
+                            destacada: true,
+                          },
+                        ]
+                      : []),
                   ]}
                 />
-                {ausentes.length > 0 && (
+                {!viendoFichas && ausentes.length > 0 && (
                   <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium text-slate-700">
                     <input
                       type="checkbox"
@@ -563,19 +565,36 @@ export default function Recepcion() {
             }
           >
             <Campo
-              etiqueta="Buscar propietario"
+              etiqueta={viendoFichas ? "Buscar ficha" : "Buscar propietario"}
               type="search"
-              placeholder="Nombre, RUT o N° de equipo"
+              placeholder={
+                viendoFichas
+                  ? "Ficha, N° de equipo, nombre o RUT"
+                  : "Nombre, RUT o N° de equipo"
+              }
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
-              aria-label="Buscar propietario"
               autoComplete="off"
             />
           </BarraFiltros>
 
-          {confirmacion}
+          {!viendoFichas && confirmacion}
 
-          {lista.length === 0 ? (
+          {viendoFichas ? (
+            fichasMostradas.length === 0 ? (
+              <EstadoVacio
+                icono={<IconoFichas className="h-6 w-6" />}
+                titulo="No hay fichas que coincidan"
+                descripcion="Prueba con otro número de ficha o de equipo, nombre o RUT."
+              />
+            ) : (
+              <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+                {fichasMostradas.map((f) => (
+                  <ReasignarFicha key={f.id} ficha={f} clinica={clinica} />
+                ))}
+              </ul>
+            )
+          ) : lista.length === 0 ? (
             <EstadoVacio
               icono={<IconoUsuarios className="h-6 w-6" />}
               titulo={vacio.titulo}
