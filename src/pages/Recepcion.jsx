@@ -7,6 +7,7 @@ import { comunaYSector, normalizar, nombreCompleto } from "../lib/texto.js";
 import { estaAbierta, fichasDeEquipo } from "../lib/fichas.js";
 import { clinicasDeTrabajo, nombreClinica } from "../lib/clinicas.js";
 import { perteneceATodas, sedeDeClinica } from "../lib/sedes.js";
+import { ordenarFilas } from "../lib/orden.js";
 import { useParametrosUrl } from "../lib/useParametrosUrl.js";
 import {
   estaAusente,
@@ -23,6 +24,7 @@ import Encabezado from "../components/ui/Encabezado.jsx";
 import EstadoVacio from "../components/ui/EstadoVacio.jsx";
 import Insignia from "../components/ui/Insignia.jsx";
 import Tarjeta from "../components/ui/Tarjeta.jsx";
+import Tabla, { DatoSecundario } from "../components/ui/Tabla.jsx";
 import Seccion from "../components/ui/Seccion.jsx";
 import BarraFiltros from "../components/ui/BarraFiltros.jsx";
 import Chips from "../components/ui/Chips.jsx";
@@ -34,6 +36,65 @@ import {
   IconoUsuarios,
 } from "../components/ui/iconos.jsx";
 
+const contarEquipos = (n) => `${n} ${n === 1 ? "equipo" : "equipos"}`;
+
+function EstadoInscripcion({ ausente, pendientes }) {
+  if (ausente) return <Insignia tono="neutral">No se presentó</Insignia>;
+  return pendientes > 0 ? (
+    <Insignia tono="aviso">{pendientes} por recibir</Insignia>
+  ) : (
+    <Insignia tono="neutral">Sin pendientes</Insignia>
+  );
+}
+
+const COLUMNAS = [
+  {
+    id: "propietario",
+    titulo: "Propietario",
+    principal: true,
+    valor: ({ propietario }) => nombreCompleto(propietario),
+    celda: ({ propietario, equipos }) => (
+      <>
+        {nombreCompleto(propietario)}
+        <DatoSecundario hasta="md">
+          RUT {enmascararRut(propietario.rut)} · {contarEquipos(equipos)}
+        </DatoSecundario>
+        <DatoSecundario hasta="xl">{comunaYSector(propietario)}</DatoSecundario>
+      </>
+    ),
+  },
+  {
+    id: "rut",
+    titulo: "RUT",
+    desde: "md",
+    className: "whitespace-nowrap tabular-nums",
+    celda: ({ propietario }) => enmascararRut(propietario.rut),
+  },
+  {
+    id: "comuna",
+    titulo: "Comuna",
+    desde: "xl",
+    valor: ({ propietario }) => comunaYSector(propietario),
+    celda: ({ propietario }) => comunaYSector(propietario),
+  },
+  {
+    id: "equipos",
+    titulo: "Equipos",
+    desde: "lg",
+    className: "tabular-nums",
+    valor: ({ equipos }) => equipos,
+    celda: ({ equipos }) => equipos,
+  },
+  {
+    id: "estado",
+    titulo: "Estado",
+    className: "whitespace-nowrap",
+    // Quienes no se presentaron van aparte de los que no tienen pendientes
+    valor: ({ ausente, pendientes }) => (ausente ? -1 : pendientes),
+    celda: (fila) => <EstadoInscripcion {...fila} />,
+  },
+];
+
 export default function Recepcion() {
   const { datos, actualizar, usuario } = useApp();
   // El administrador pertenece a todas: elige en cuál recibir. Si hay varias no
@@ -41,7 +102,9 @@ export default function Recepcion() {
   // resto trabaja en la que tiene asignada
   const eligeClinica = perteneceATodas(usuario);
   const clinicas = clinicasDeTrabajo(datos, usuario);
-  const [{ clinicaId }, cambiarUrl] = useParametrosUrl({ clinicaId: "" });
+  // El propietario elegido va en la URL: "Atrás" vuelve a la lista
+  const [{ clinicaId, propietario: propietarioId, orden }, cambiarUrl] =
+    useParametrosUrl({ clinicaId: "", propietario: "", orden: "" });
   const clinica =
     clinicas.length === 1
       ? clinicas[0]
@@ -58,19 +121,26 @@ export default function Recepcion() {
   const [filtro, setFiltro] = useState("por-recibir");
   const [verAusentes, setVerAusentes] = useState(false);
   const [verPorReasignar, setVerPorReasignar] = useState(false);
-  const [propietarioId, setPropietarioId] = useState(null);
   const [equipoElegido, setEquipoElegido] = useState(null);
   const [verAnterior, setVerAnterior] = useState(null);
   const [creada, setCreada] = useState(null);
   // Confirmaciones: 'a:<id>' no se presentó, 'd:<id>' eliminar definitivo, 'e:<id>' quitar equipo
   const [confirmar, setConfirmar] = useState(null);
 
-  const propietario = datos.propietarios.find((p) => p.id === propietarioId);
   // Cada equipo inscrito pertenece a una sede: aquí solo los de esta sede
   const equiposDe = (id) =>
     datos.equipos.filter(
       (e) => e.propietarioId === id && clinica && e.sede === clinica.sede,
     );
+  // Solo quien tiene equipos en esta sede, o ya no tiene ninguno (se acaban de
+  // quitar): la URL no debe mostrar a los inscritos en otras sedes
+  const propietario = datos.propietarios.find(
+    (p) =>
+      p.id === propietarioId &&
+      clinica &&
+      (equiposDe(p.id).length > 0 ||
+        !datos.equipos.some((e) => e.propietarioId === p.id)),
+  );
   const fichasDe = (id) => {
     const ids = new Set(equiposDe(id).map((e) => e.id));
     return datos.fichas.filter((f) => ids.has(f.equipoId));
@@ -90,18 +160,16 @@ export default function Recepcion() {
   const tieneRecibidos = (id) =>
     fichasDe(id).some((f) => f.clinicaId === clinica.id);
 
-  const reiniciar = () => {
-    setPropietarioId(null);
+  // Vuelve a la lista. Puede cambiar otro parámetro de la URL a la vez
+  const reiniciar = (parametros = {}) => {
+    cambiarUrl({ propietario: "", ...parametros });
     setEquipoElegido(null);
     setVerAnterior(null);
     setCreada(null);
     setConfirmar(null);
   };
 
-  const elegirClinica = (id) => {
-    cambiarUrl({ clinicaId: id });
-    reiniciar();
-  };
+  const elegirClinica = (id) => reiniciar({ clinicaId: id });
 
   // "No se presentó": se guarda por clínica y no borra nada
   const marcarNoSePresento = (id) => {
@@ -112,7 +180,7 @@ export default function Recepcion() {
         p.id === id ? marcarAusente(p, clinica.id) : p,
       ),
     }));
-    setConfirmar(null);
+    reiniciar();
   };
 
   const restaurar = (id) => {
@@ -142,8 +210,7 @@ export default function Recepcion() {
           : d.propietarios.filter((p) => p.id !== id),
       };
     });
-    if (propietarioId === id) reiniciar();
-    setConfirmar(null);
+    reiniciar();
   };
 
   const eliminarEquipo = (id) => {
@@ -184,6 +251,125 @@ export default function Recepcion() {
       return porNombre || porRut || porEquipo;
     })
     .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
+
+  // Lo que muestran la tabla y la pantalla del propietario
+  const resumenDe = (p) => ({
+    propietario: p,
+    equipos: equiposDe(p.id).length,
+    pendientes: pendientesDe(p.id),
+    ausente: estaAusente(p, clinica?.id),
+    conAbierta: fichasDe(p.id).some(abiertaAhora),
+    sinFichas: fichasDe(p.id).length === 0,
+  });
+  const filas = lista.map(resumenDe);
+  const elegido = propietario && resumenDe(propietario);
+
+  const enlacePropietario = ({ propietario: p }) =>
+    `/recepcion?${new URLSearchParams({
+      ...(clinicaId && { clinicaId }),
+      ...(orden && { orden }),
+      propietario: p.id,
+    })}`;
+
+  const accionesInscripcion = ({
+    propietario: p,
+    ausente,
+    conAbierta,
+    sinFichas,
+  }) =>
+    ausente ? (
+      <>
+        {sinFichas && (
+          <Boton
+            variante="peligro-enlace"
+            tamano="sm"
+            onClick={() => setConfirmar(`d:${p.id}`)}
+            aria-label={`Eliminar definitivamente a ${nombreCompleto(p)}`}
+          >
+            Eliminar
+          </Boton>
+        )}
+        <Boton
+          variante="secundario"
+          tamano="sm"
+          className="self-center"
+          onClick={() => restaurar(p.id)}
+          aria-label={`Restaurar a ${nombreCompleto(p)}`}
+        >
+          Restaurar
+        </Boton>
+      </>
+    ) : (
+      <Boton
+        variante="peligro-enlace"
+        tamano="sm"
+        onClick={() => setConfirmar(`a:${p.id}`)}
+        disabled={!clinica || conAbierta}
+        title={
+          conAbierta
+            ? "Tiene un equipo con ficha abierta"
+            : !clinica
+              ? "Necesitas una clínica activa"
+              : ""
+        }
+        aria-label={`No se presentó: ${nombreCompleto(p)}`}
+      >
+        No se presentó
+      </Boton>
+    );
+
+  // Confirmación pendiente: en la lista va sobre la tabla; en la pantalla de un
+  // propietario, solo si es la suya
+  const [tipoConfirmar, idConfirmar] = confirmar?.split(":") ?? [];
+  const porConfirmar =
+    ["a", "d"].includes(tipoConfirmar) &&
+    (!propietario || propietario.id === idConfirmar) &&
+    propietariosSede.find((p) => p.id === idConfirmar);
+  const confirmacion = porConfirmar && (
+    <Alerta
+      variante={tipoConfirmar === "a" ? "aviso" : "error"}
+      role="alert"
+      titulo={
+        tipoConfirmar === "a" ? "Marcar como ausente" : "Eliminar definitivamente"
+      }
+      acciones={
+        <>
+          <Boton
+            variante="peligro"
+            tamano="sm"
+            onClick={() =>
+              tipoConfirmar === "a"
+                ? marcarNoSePresento(idConfirmar)
+                : eliminarDefinitivo(idConfirmar)
+            }
+          >
+            {tipoConfirmar === "a" ? "Sí, no se presentó" : "Sí, eliminar"}
+          </Boton>
+          <Boton
+            variante="secundario"
+            tamano="sm"
+            onClick={() => setConfirmar(null)}
+          >
+            Cancelar
+          </Boton>
+        </>
+      }
+    >
+      {tipoConfirmar === "a" ? (
+        <>
+          ¿Marcar a {nombreCompleto(porConfirmar)} como que no se presentó a{" "}
+          {nombreClinica(clinica)}? Dejará de aparecer en esta lista, pero sus
+          datos y su historial se conservan. Puedes restaurarla cuando quieras.
+        </>
+      ) : (
+        <>
+          ¿Eliminar la inscripción de {nombreCompleto(porConfirmar)} y sus{" "}
+          {contarEquipos(equiposDe(porConfirmar.id).length)}? Nunca tuvo
+          atenciones en esta sede. Esta acción no se puede deshacer.
+        </>
+      )}
+    </Alerta>
+  );
 
   // Textos de la lista vacía: si hay un filtro puesto, la persona puede estar
   // inscrita y solo oculta, así que se sugiere "Todos" antes de inscribirla
@@ -245,7 +431,7 @@ export default function Recepcion() {
             </div>
           </dl>
 
-          <Boton onClick={reiniciar} bloque className="sm:w-auto">
+          <Boton onClick={() => reiniciar()} bloque className="sm:w-auto">
             Volver a la lista
           </Boton>
         </Tarjeta>
@@ -387,6 +573,8 @@ export default function Recepcion() {
             />
           </BarraFiltros>
 
+          {confirmacion}
+
           {lista.length === 0 ? (
             <EstadoVacio
               icono={<IconoUsuarios className="h-6 w-6" />}
@@ -399,151 +587,35 @@ export default function Recepcion() {
               }
             />
           ) : (
-            <ul className="space-y-3">
-              {lista.map((p) => {
-                const pendientes = pendientesDe(p.id);
-                const ausente = estaAusente(p, clinica?.id);
-                const abierta = fichasDe(p.id).some(abiertaAhora);
-                const sinFichas = fichasDe(p.id).length === 0;
-                return (
-                  <Tarjeta
-                    as="li"
-                    key={p.id}
-                    className={`p-4 sm:p-5 ${ausente ? "opacity-80" : ""}`}
-                  >
-                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="min-w-0 space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-semibold text-slate-900">
-                            {nombreCompleto(p)}
-                          </p>
-                          {ausente ? (
-                            <Insignia tono="neutral">No se presentó</Insignia>
-                          ) : pendientes > 0 ? (
-                            <Insignia tono="aviso">
-                              {pendientes} por recibir
-                            </Insignia>
-                          ) : (
-                            <Insignia tono="neutral">Sin pendientes</Insignia>
-                          )}
-                        </div>
-                        <p className="text-sm leading-relaxed text-slate-600">
-                          RUT {enmascararRut(p.rut)} · {comunaYSector(p)} ·{" "}
-                          {equiposDe(p.id).length}{" "}
-                          {equiposDe(p.id).length === 1 ? "equipo" : "equipos"}
-                        </p>
-                      </div>
-
-                      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
-                        {ausente ? (
-                          <>
-                            {sinFichas && (
-                              <Boton
-                                variante="peligro-enlace"
-                                onClick={() => setConfirmar(`d:${p.id}`)}
-                              >
-                                Eliminar definitivamente
-                              </Boton>
-                            )}
-                            <Boton
-                              variante="secundario"
-                              onClick={() => restaurar(p.id)}
-                            >
-                              Restaurar inscripción
-                            </Boton>
-                          </>
-                        ) : (
-                          <>
-                            <Boton
-                              variante="peligro-enlace"
-                              onClick={() => setConfirmar(`a:${p.id}`)}
-                              disabled={!clinica || abierta}
-                              title={
-                                abierta
-                                  ? "Tiene un equipo con ficha abierta"
-                                  : !clinica
-                                    ? "Necesitas una clínica activa"
-                                    : ""
-                              }
-                            >
-                              No se presentó
-                            </Boton>
-                            <Boton onClick={() => setPropietarioId(p.id)}>
-                              Seleccionar
-                            </Boton>
-                          </>
-                        )}
-                      </div>
-                    </div>
-
-                    {confirmar === `a:${p.id}` && (
-                      <Alerta
-                        variante="aviso"
-                        role="alert"
-                        titulo="Marcar como ausente"
-                        className="mt-4"
-                        acciones={
-                          <>
-                            <Boton
-                              variante="peligro"
-                              tamano="sm"
-                              onClick={() => marcarNoSePresento(p.id)}
-                            >
-                              Sí, no se presentó
-                            </Boton>
-                            <Boton
-                              variante="secundario"
-                              tamano="sm"
-                              onClick={() => setConfirmar(null)}
-                            >
-                              Cancelar
-                            </Boton>
-                          </>
-                        }
-                      >
-                        ¿Marcar a {nombreCompleto(p)} como que no se presentó a{" "}
-                        {nombreClinica(clinica)}? Dejará de aparecer en esta lista,
-                        pero sus datos y su historial se conservan. Puedes
-                        restaurarla cuando quieras.
-                      </Alerta>
-                    )}
-
-                    {confirmar === `d:${p.id}` && (
-                      <Alerta
-                        variante="error"
-                        role="alert"
-                        titulo="Eliminar definitivamente"
-                        className="mt-4"
-                        acciones={
-                          <>
-                            <Boton
-                              variante="peligro"
-                              tamano="sm"
-                              onClick={() => eliminarDefinitivo(p.id)}
-                            >
-                              Sí, eliminar
-                            </Boton>
-                            <Boton
-                              variante="secundario"
-                              tamano="sm"
-                              onClick={() => setConfirmar(null)}
-                            >
-                              Cancelar
-                            </Boton>
-                          </>
-                        }
-                      >
-                        ¿Eliminar la inscripción de {nombreCompleto(p)} y sus{" "}
-                        {equiposDe(p.id).length}{" "}
-                        {equiposDe(p.id).length === 1 ? "equipo" : "equipos"}?
-                        Nunca tuvo atenciones en esta sede. Esta acción no se puede
-                        deshacer.
-                      </Alerta>
-                    )}
-                  </Tarjeta>
-                );
-              })}
-            </ul>
+            <Tabla
+              titulo="Propietarios inscritos"
+              columnas={COLUMNAS}
+              filas={ordenarFilas(filas, COLUMNAS, orden)}
+              claveFila={({ propietario: p }) => p.id}
+              orden={orden}
+              onOrdenar={(nuevo) => cambiarUrl({ orden: nuevo })}
+              enlaceFila={enlacePropietario}
+              claseFila={({ ausente }) =>
+                ausente && "bg-slate-50 not-hover:[&_th]:text-slate-600"
+              }
+              acciones={(fila) => (
+                <>
+                  {accionesInscripcion(fila)}
+                  {!fila.ausente && (
+                    <Boton
+                      as={Link}
+                      to={enlacePropietario(fila)}
+                      variante="contorno"
+                      tamano="sm"
+                      className="self-center"
+                      aria-label={`Seleccionar a ${nombreCompleto(fila.propietario)}`}
+                    >
+                      Seleccionar
+                    </Boton>
+                  )}
+                </>
+              )}
+            />
           )}
         </Seccion>
       )}
@@ -571,178 +643,192 @@ export default function Recepcion() {
               </div>
               <Boton
                 variante="secundario"
-                onClick={reiniciar}
+                onClick={() => reiniciar()}
                 className="pl-4.5"
               >
                 <IconoFlechaIzquierda className="h-4 w-4" />
                 Volver a la lista
               </Boton>
             </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+              <EstadoInscripcion {...elegido} />
+              <div className="flex flex-wrap items-center gap-2">
+                {accionesInscripcion(elegido)}
+              </div>
+            </div>
           </Tarjeta>
 
-          <div className="space-y-3">
-            <h2 className="text-lg font-semibold text-slate-900">
-              {equiposDe(propietario.id).length > 1
-                ? "Selecciona el equipo que trae"
-                : "Equipo inscrito"}
-            </h2>
+          {confirmacion}
 
-            {equiposDe(propietario.id).length === 0 ? (
-              <EstadoVacio
-                icono={<IconoMonitor className="h-6 w-6" />}
-                titulo="Este propietario no tiene equipos inscritos"
-                descripcion="Puedes volver a la lista o inscribir un equipo nuevo para esta persona."
-                accion={
-                  <Boton as={Link} to={enlaceInscribir} variante="secundario">
-                    Inscribir equipo
-                  </Boton>
-                }
-              />
-            ) : (
-              <ul className="space-y-3">
-                {equiposDe(propietario.id).map((e) => {
-                  // Una ficha abierta en otra sede también impide recibirlo,
-                  // pero el historial solo muestra atenciones de esta sede
-                  const todas = fichasDeEquipo(datos, e.id);
-                  const fichas = todas.filter(
-                    (f) => sedeDeClinica(datos, f.clinicaId) === clinica?.sede,
-                  );
-                  const abierta = todas.find(abiertaAhora);
-                  // De una ficha abierta en otra sede no se muestran detalles
-                  const abiertaAqui = abierta && fichas.includes(abierta);
-                  const anterior = fichas.find((f) => !abiertaAhora(f));
-                  // Ya atendido (y cerrado) en la clínica activa: no se vuelve a recibir
-                  const atendidaAqui =
-                    !abierta &&
-                    fichas.find((f) => clinica && f.clinicaId === clinica.id);
-                  return (
-                    <Tarjeta as="li" key={e.id} className="p-4 sm:p-5">
-                      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="min-w-0 space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="font-semibold text-slate-900">
-                              {e.numeroEquipo} · {e.tipo}
+          {elegido.ausente ? (
+            <Alerta variante="info">
+              Restaura la inscripción para recibir sus equipos.
+            </Alerta>
+          ) : (
+            <div className="space-y-3">
+              <h2 className="text-lg font-semibold text-slate-900">
+                {equiposDe(propietario.id).length > 1
+                  ? "Selecciona el equipo que trae"
+                  : "Equipo inscrito"}
+              </h2>
+
+              {equiposDe(propietario.id).length === 0 ? (
+                <EstadoVacio
+                  icono={<IconoMonitor className="h-6 w-6" />}
+                  titulo="Este propietario no tiene equipos inscritos"
+                  descripcion="Puedes volver a la lista o inscribir un equipo nuevo para esta persona."
+                  accion={
+                    <Boton as={Link} to={enlaceInscribir} variante="secundario">
+                      Inscribir equipo
+                    </Boton>
+                  }
+                />
+              ) : (
+                <ul className="space-y-3">
+                  {equiposDe(propietario.id).map((e) => {
+                    // Una ficha abierta en otra sede también impide recibirlo,
+                    // pero el historial solo muestra atenciones de esta sede
+                    const todas = fichasDeEquipo(datos, e.id);
+                    const fichas = todas.filter(
+                      (f) => sedeDeClinica(datos, f.clinicaId) === clinica?.sede,
+                    );
+                    const abierta = todas.find(abiertaAhora);
+                    // De una ficha abierta en otra sede no se muestran detalles
+                    const abiertaAqui = abierta && fichas.includes(abierta);
+                    const anterior = fichas.find((f) => !abiertaAhora(f));
+                    // Ya atendido (y cerrado) en la clínica activa: no se vuelve a recibir
+                    const atendidaAqui =
+                      !abierta &&
+                      fichas.find((f) => clinica && f.clinicaId === clinica.id);
+                    return (
+                      <Tarjeta as="li" key={e.id} className="p-4 sm:p-5">
+                        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="min-w-0 space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="font-semibold text-slate-900">
+                                {e.numeroEquipo} · {e.tipo}
+                              </p>
+                              {abiertaAqui && <Insignia estado={abierta.estado} />}
+                              {fichas.length > 0 && (
+                                <Insignia tono="neutral">
+                                  Reingreso · {fichas.length}{" "}
+                                  {fichas.length === 1
+                                    ? "atención"
+                                    : "atenciones"}
+                                </Insignia>
+                              )}
+                            </div>
+                            <p className="text-sm leading-relaxed text-slate-600">
+                              {e.marca
+                                ? `${e.marca} ${e.modelo}`
+                                : "Datos técnicos pendientes"}
                             </p>
-                            {abiertaAqui && <Insignia estado={abierta.estado} />}
-                            {fichas.length > 0 && (
-                              <Insignia tono="neutral">
-                                Reingreso · {fichas.length}{" "}
-                                {fichas.length === 1
-                                  ? "atención"
-                                  : "atenciones"}
-                              </Insignia>
+                          </div>
+
+                          <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
+                            {anterior && (
+                              <Boton
+                                variante="enlace"
+                                onClick={() =>
+                                  setVerAnterior(
+                                    verAnterior === e.id ? null : e.id,
+                                  )
+                                }
+                              >
+                                {verAnterior === e.id
+                                  ? "Ocultar atención anterior"
+                                  : "Ver atención anterior"}
+                              </Boton>
+                            )}
+                            {todas.length === 0 && (
+                              <Boton
+                                variante="peligro-enlace"
+                                onClick={() => setConfirmar(`e:${e.id}`)}
+                              >
+                                Quitar equipo
+                              </Boton>
+                            )}
+                            {porRecibir(e.id) && (
+                              <Boton
+                                onClick={() => setEquipoElegido(e.id)}
+                                disabled={!clinica}
+                                title={
+                                  !clinica ? "Necesitas una clínica activa" : ""
+                                }
+                              >
+                                Recibir
+                              </Boton>
                             )}
                           </div>
-                          <p className="text-sm leading-relaxed text-slate-600">
-                            {e.marca
-                              ? `${e.marca} ${e.modelo}`
-                              : "Datos técnicos pendientes"}
-                          </p>
                         </div>
 
-                        <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
-                          {anterior && (
-                            <Boton
-                              variante="enlace"
-                              onClick={() =>
-                                setVerAnterior(
-                                  verAnterior === e.id ? null : e.id,
-                                )
-                              }
-                            >
-                              {verAnterior === e.id
-                                ? "Ocultar atención anterior"
-                                : "Ver atención anterior"}
-                            </Boton>
-                          )}
-                          {todas.length === 0 && (
-                            <Boton
-                              variante="peligro-enlace"
-                              onClick={() => setConfirmar(`e:${e.id}`)}
-                            >
-                              Quitar equipo
-                            </Boton>
-                          )}
-                          {porRecibir(e.id) && (
-                            <Boton
-                              onClick={() => setEquipoElegido(e.id)}
-                              disabled={!clinica}
-                              title={
-                                !clinica ? "Necesitas una clínica activa" : ""
-                              }
-                            >
-                              Recibir
-                            </Boton>
-                          )}
-                        </div>
-                      </div>
+                        {confirmar === `e:${e.id}` && (
+                          <Alerta
+                            variante="error"
+                            role="alert"
+                            titulo="Quitar equipo de la inscripción"
+                            className="mt-4"
+                            acciones={
+                              <>
+                                <Boton
+                                  variante="peligro"
+                                  tamano="sm"
+                                  onClick={() => eliminarEquipo(e.id)}
+                                >
+                                  Sí, quitar
+                                </Boton>
+                                <Boton
+                                  variante="secundario"
+                                  tamano="sm"
+                                  onClick={() => setConfirmar(null)}
+                                >
+                                  Cancelar
+                                </Boton>
+                              </>
+                            }
+                          >
+                            ¿Quitar {e.numeroEquipo} ({e.tipo}) de la inscripción?
+                            El propietario no lo trajo.
+                          </Alerta>
+                        )}
 
-                      {confirmar === `e:${e.id}` && (
-                        <Alerta
-                          variante="error"
-                          role="alert"
-                          titulo="Quitar equipo de la inscripción"
-                          className="mt-4"
-                          acciones={
-                            <>
-                              <Boton
-                                variante="peligro"
-                                tamano="sm"
-                                onClick={() => eliminarEquipo(e.id)}
-                              >
-                                Sí, quitar
-                              </Boton>
-                              <Boton
-                                variante="secundario"
-                                tamano="sm"
-                                onClick={() => setConfirmar(null)}
-                              >
-                                Cancelar
-                              </Boton>
-                            </>
-                          }
-                        >
-                          ¿Quitar {e.numeroEquipo} ({e.tipo}) de la inscripción?
-                          El propietario no lo trajo.
-                        </Alerta>
-                      )}
+                        {abierta && (
+                          <Alerta variante="aviso" className="mt-4">
+                            {abiertaAqui
+                              ? `Ya tiene una ficha abierta: ${abierta.numero} (${abierta.estado}).`
+                              : "Tiene una atención abierta en otra sede. Se podrá recibir cuando esa atención termine."}
+                          </Alerta>
+                        )}
 
-                      {abierta && (
-                        <Alerta variante="aviso" className="mt-4">
-                          {abiertaAqui
-                            ? `Ya tiene una ficha abierta: ${abierta.numero} (${abierta.estado}).`
-                            : "Tiene una atención abierta en otra sede. Se podrá recibir cuando esa atención termine."}
-                        </Alerta>
-                      )}
+                        {atendidaAqui && (
+                          <Alerta variante="info" className="mt-4">
+                            Ya se atendió en esta clínica: {atendidaAqui.numero}{" "}
+                            ({atendidaAqui.estado}).
+                          </Alerta>
+                        )}
 
-                      {atendidaAqui && (
-                        <Alerta variante="info" className="mt-4">
-                          Ya se atendió en esta clínica: {atendidaAqui.numero}{" "}
-                          ({atendidaAqui.estado}).
-                        </Alerta>
-                      )}
+                        {verAnterior === e.id && anterior && (
+                          <AtencionAnterior
+                            ficha={anterior}
+                            onCerrar={() => setVerAnterior(null)}
+                          />
+                        )}
 
-                      {verAnterior === e.id && anterior && (
-                        <AtencionAnterior
-                          ficha={anterior}
-                          onCerrar={() => setVerAnterior(null)}
-                        />
-                      )}
-
-                      {equipoElegido === e.id && clinica && (
-                        <FormularioFicha
-                          equipo={e}
-                          clinica={clinica}
-                          onCancelar={() => setEquipoElegido(null)}
-                          onCreada={setCreada}
-                        />
-                      )}
-                    </Tarjeta>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
+                        {equipoElegido === e.id && clinica && (
+                          <FormularioFicha
+                            equipo={e}
+                            clinica={clinica}
+                            onCancelar={() => setEquipoElegido(null)}
+                            onCreada={setCreada}
+                          />
+                        )}
+                      </Tarjeta>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
         </section>
       )}
     </div>
