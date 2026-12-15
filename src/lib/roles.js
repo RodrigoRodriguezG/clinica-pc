@@ -49,8 +49,8 @@ export const crearRol = (nombre, permisos) => ({
 });
 
 // Guarda los cambios de un rol. Si aplicarAUsuarios, quienes tienen el rol
-// reciben los permisos nuevos; quien edita ("yo") nunca pierde sus permisos
-// de administración, para no quedarse fuera del sistema.
+// reciben los permisos nuevos, menos quien edita ("yo"): nadie cambia sus propios
+// permisos, ni para darse más ni para quedarse fuera del sistema.
 export function guardarRol(datos, rolId, { nombre, permisos }, aplicarAUsuarios, yoId) {
   const rol = buscarRol(datos, rolId);
   if (!rol) return datos;
@@ -72,15 +72,8 @@ export function guardarRol(datos, rolId, { nombre, permisos }, aplicarAUsuarios,
     usuarios: !aplicarAUsuarios
       ? datos.usuarios
       : datos.usuarios.map((u) => {
-          if (u.rol !== rolId) return u;
-          const conservados =
-            u.id === yoId
-              ? PERMISOS_FIJOS_ADMIN.filter((p) => u.permisos.includes(p))
-              : [];
-          return {
-            ...u,
-            permisos: [...new Set([...nuevosPermisos, ...conservados])],
-          };
+          if (u.rol !== rolId || u.id === yoId) return u;
+          return { ...u, permisos: [...nuevosPermisos] };
         }),
   };
 }

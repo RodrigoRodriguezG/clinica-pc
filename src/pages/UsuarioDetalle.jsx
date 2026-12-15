@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useApp } from "../store.jsx";
-import { ETIQUETA_PERMISO, PERMISOS_FIJOS_ADMIN } from "../constantes.js";
+import { ETIQUETA_PERMISO } from "../constantes.js";
 import { alternarPermiso, nombreRol } from "../lib/roles.js";
 import {
   aplicarRol,
@@ -190,14 +190,18 @@ function EditarUsuario({ u }) {
       <Seccion
         titulo="Permisos"
         contador={`${u.permisos.length} de ${TOTAL_PERMISOS}`}
-        descripcion="Los cambios se guardan al marcar o desmarcar cada permiso."
+        descripcion={
+          esYo
+            ? "No puedes cambiar tus propios permisos: pídeselo a otro administrador."
+            : "Los cambios se guardan al marcar o desmarcar cada permiso."
+        }
       >
         <Tarjeta className="p-2 sm:p-3">
           <CasillasPermisos
             permisos={u.permisos}
             contexto={`de ${u.nombre}`}
-            bloqueado={(p) => esYo && PERMISOS_FIJOS_ADMIN.includes(p)}
-            motivoBloqueo="No puedes quitarte este permiso"
+            bloqueado={() => esYo}
+            motivoBloqueo="No puedes cambiar tus propios permisos"
             onAlternar={(p) =>
               modificar((x) => ({
                 ...x,

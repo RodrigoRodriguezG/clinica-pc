@@ -206,6 +206,7 @@ function EditarRol({ rol }) {
                     : `los ${usuarios.length} usuarios`}{" "}
                   con este rol. Si lo desmarcas, solo cambia para las próximas
                   asignaciones.
+                  {rol.id === yo.rol && " Tus propios permisos no cambian."}
                 </span>
               </label>
             ) : (
