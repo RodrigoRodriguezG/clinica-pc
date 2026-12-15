@@ -9,7 +9,12 @@ import { puede } from "../lib/permisos.js";
 import { nombreRol } from "../lib/roles.js";
 import { enmascararRut, limpiarRut } from "../lib/rut.js";
 import { puedeClinica } from "../lib/sedes.js";
-import { mostrarTelefono, nombreCompleto, normalizar } from "../lib/texto.js";
+import {
+  comunaYSector,
+  mostrarTelefono,
+  nombreCompleto,
+  normalizar,
+} from "../lib/texto.js";
 import { useParametrosUrl } from "../lib/useParametrosUrl.js";
 import BarraFiltros from "../components/ui/BarraFiltros.jsx";
 import Boton from "../components/ui/Boton.jsx";
@@ -176,7 +181,7 @@ const COLUMNAS_PROPIETARIOS = [
   },
   {
     id: "comuna",
-    titulo: "Comuna",
+    titulo: "Comuna y sector",
     desde: "xl",
     valor: (p) => p.comuna,
     celda: (p) => p.comuna,
@@ -328,12 +333,13 @@ const filasPropietarios = (_datos, { propietarios, equipos }) =>
       rut: enmascararRut(p.rut),
       correo: p.correo,
       telefono: mostrarTelefono(p.telefono),
-      comuna: p.comuna,
+      comuna: comunaYSector(p),
       equipos: equipos.filter((e) => e.propietarioId === p.id).length,
       buscar: [
         nombreCompleto(p),
         p.correo,
         p.comuna,
+        p.sector,
         p.telefono,
         mostrarTelefono(p.telefono),
       ],
@@ -394,7 +400,7 @@ const LISTADOS = {
     uno: "propietario",
     varios: "propietarios",
     Icono: IconoUsuarios,
-    busqueda: "Nombre, RUT, correo, teléfono o comuna",
+    busqueda: "Nombre, RUT, correo, teléfono, comuna o sector",
     vacio: "Aparecerán cuando se cree la primera ficha.",
     filas: filasPropietarios,
     columnas: () => COLUMNAS_PROPIETARIOS,

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useApp } from "../store.jsx";
 import { ESTADO_POR_REASIGNAR } from "../constantes.js";
 import { limpiarRut, enmascararRut } from "../lib/rut.js";
-import { normalizar, nombreCompleto } from "../lib/texto.js";
+import { comunaYSector, normalizar, nombreCompleto } from "../lib/texto.js";
 import { estaAbierta, fichasDeEquipo } from "../lib/fichas.js";
 import { clinicaActivaDe, nombreClinica } from "../lib/clinicas.js";
 import { sedeDeClinica } from "../lib/sedes.js";
@@ -38,7 +38,8 @@ export default function Recepcion() {
   const abiertaAhora = (f) => estaAbierta(datos, f);
 
   const [busqueda, setBusqueda] = useState("");
-  const [soloPendientes, setSoloPendientes] = useState(false);
+  // 'por-recibir', 'recibidos' o 'todos'
+  const [filtro, setFiltro] = useState("por-recibir");
   const [verAusentes, setVerAusentes] = useState(false);
   const [propietarioId, setPropietarioId] = useState(null);
   const [equipoElegido, setEquipoElegido] = useState(null);
@@ -68,6 +69,9 @@ export default function Recepcion() {
   };
   const pendientesDe = (id) =>
     equiposDe(id).filter((e) => porRecibir(e.id)).length;
+  // Con algún equipo recibido en la clínica activa, aunque le falten otros
+  const tieneRecibidos = (id) =>
+    fichasDe(id).some((f) => f.clinicaId === clinica.id);
 
   const reiniciar = () => {
     setPropietarioId(null);
@@ -147,7 +151,8 @@ export default function Recepcion() {
   const lista = propietariosSede
     .filter((p) => {
       if (estaAusente(p, clinica?.id) && !verAusentes) return false;
-      if (soloPendientes && pendientesDe(p.id) === 0) return false;
+      if (filtro === "por-recibir" && pendientesDe(p.id) === 0) return false;
+      if (filtro === "recibidos" && !tieneRecibidos(p.id)) return false;
       if (!q) return true;
       const porNombre = normalizar(nombreCompleto(p)).includes(q);
       const porRut = qRut.length >= 3 && limpiarRut(p.rut).includes(qRut);
@@ -157,6 +162,34 @@ export default function Recepcion() {
       return porNombre || porRut || porEquipo;
     })
     .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
+
+  // Textos de la lista vacía: si hay un filtro puesto, la persona puede estar
+  // inscrita y solo oculta, así que se sugiere "Todos" antes de inscribirla
+  let vacio = {
+    titulo: "No hay propietarios que coincidan",
+    descripcion:
+      "Prueba con otro nombre, RUT o número de equipo, o inscribe a la persona en el sistema.",
+  };
+  if (filtro !== "todos") {
+    if (q)
+      vacio = {
+        titulo: "No hay propietarios que coincidan",
+        descripcion:
+          "Busca en “Todos” o prueba con otro nombre, RUT o número de equipo. Si no aparece, inscribe a la persona en el sistema.",
+      };
+    else if (filtro === "por-recibir")
+      vacio = {
+        titulo: "No hay equipos por recibir",
+        descripcion:
+          "Revisa “Todos” para ver a los propietarios inscritos, o inscribe a una persona nueva.",
+      };
+    else
+      vacio = {
+        titulo: "Aún no hay equipos recibidos",
+        descripcion:
+          "Aquí aparecerán los propietarios con equipos recibidos en la clínica activa.",
+      };
+  }
 
   // Confirmación tras crear la ficha
   if (creada) {
@@ -250,11 +283,12 @@ export default function Recepcion() {
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                 <Chips
                   etiqueta="Filtrar propietarios"
-                  valor={soloPendientes}
-                  onChange={setSoloPendientes}
+                  valor={filtro}
+                  onChange={setFiltro}
                   opciones={[
-                    { valor: false, texto: "Todos" },
-                    { valor: true, texto: "Con equipos por recibir" },
+                    { valor: "por-recibir", texto: "Por recibir" },
+                    { valor: "recibidos", texto: "Recibidos" },
+                    { valor: "todos", texto: "Todos" },
                   ]}
                 />
                 {ausentes.length > 0 && (
@@ -285,8 +319,8 @@ export default function Recepcion() {
           {lista.length === 0 ? (
             <EstadoVacio
               icono={<IconoUsuarios className="h-6 w-6" />}
-              titulo="No hay propietarios que coincidan"
-              descripcion="Prueba con otro nombre, RUT o número de equipo, o inscribe a la persona en el sistema."
+              titulo={vacio.titulo}
+              descripcion={vacio.descripcion}
               accion={
                 <Boton as={Link} to="/inscripcion" variante="secundario">
                   Inscribir a una persona presencialmente
@@ -323,7 +357,7 @@ export default function Recepcion() {
                           )}
                         </div>
                         <p className="text-sm leading-relaxed text-slate-600">
-                          RUT {enmascararRut(p.rut)} · {p.comuna} ·{" "}
+                          RUT {enmascararRut(p.rut)} · {comunaYSector(p)} ·{" "}
                           {equiposDe(p.id).length}{" "}
                           {equiposDe(p.id).length === 1 ? "equipo" : "equipos"}
                         </p>
@@ -459,7 +493,8 @@ export default function Recepcion() {
                     {nombreCompleto(propietario)}
                   </h2>
                   <p className="text-sm text-slate-600">
-                    RUT {enmascararRut(propietario.rut)} · {propietario.comuna}
+                    RUT {enmascararRut(propietario.rut)} ·{" "}
+                    {comunaYSector(propietario)}
                   </p>
                 </div>
               </div>

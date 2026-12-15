@@ -67,6 +67,7 @@ const FORMULARIO_VACIO = {
   correo: "",
   telefono: "",
   comuna: "",
+  sector: "",
   aceptaTerminos: false,
 };
 
@@ -78,6 +79,7 @@ const DATOS_PERSONALES = [
   "correo",
   "telefono",
   "comuna",
+  "sector",
 ];
 
 // servicio "" = Otro: el técnico elige el checklist al revisar el equipo
@@ -342,6 +344,7 @@ export default function FormInscripcion({ enPanel = false }) {
       correo,
       telefono,
       comuna: form.comuna,
+      sector: form.sector.trim(),
     };
 
     // Si el RUT ya estaba inscrito se actualizan sus datos y se le suman los PC
@@ -476,6 +479,14 @@ export default function FormInscripcion({ enPanel = false }) {
                     {inscrito.propietario.comuna}
                   </dd>
                 </div>
+                {inscrito.propietario.sector && (
+                  <div>
+                    <dt className="text-neutral-500">Sector</dt>
+                    <dd className="mt-0.5 font-semibold break-words text-tinta">
+                      {inscrito.propietario.sector}
+                    </dd>
+                  </div>
+                )}
                 <div>
                   <dt className="text-neutral-500">Origen</dt>
                   <dd className="mt-1">
@@ -652,15 +663,19 @@ export default function FormInscripcion({ enPanel = false }) {
                 ayuda="Celular chileno de 8 o 9 dígitos."
               />
 
-              <div className="sm:col-span-2">
-                <SelectorComuna
-                  valor={form.comuna}
-                  onChange={(comuna) =>
-                    setForm((prev) => ({ ...prev, comuna }))
-                  }
-                  error={Boolean(error) && !COMUNAS_BIOBIO.includes(form.comuna)}
-                />
-              </div>
+              <SelectorComuna
+                valor={form.comuna}
+                onChange={(comuna) => setForm((prev) => ({ ...prev, comuna }))}
+                error={Boolean(error) && !COMUNAS_BIOBIO.includes(form.comuna)}
+              />
+
+              <Campo
+                etiqueta="Sector (opcional)"
+                placeholder="Ej. Barrio Norte"
+                value={form.sector}
+                onChange={cambiar("sector")}
+                autoComplete="off"
+              />
             </div>
 
             {existenteId && (
