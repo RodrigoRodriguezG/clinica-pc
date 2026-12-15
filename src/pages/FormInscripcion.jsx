@@ -369,7 +369,7 @@ export default function FormInscripcion({ enPanel = false }) {
     if (!nombre || !apellidoPaterno || !apellidoMaterno)
       return setError("Completa nombre y apellidos.");
     if (!validarRut(form.rut))
-      return setError("Ingresa un RUT válido (ej. 12.345.678-9).");
+      return setError("Ingresa un RUT válido (ej. 12.345.678-5).");
     if (!COMUNAS_BIOBIO.includes(form.comuna))
       return setError("Selecciona una comuna de la lista.");
     if (!/^\d{8,9}$/.test(telefono))
@@ -677,7 +677,7 @@ export default function FormInscripcion({ enPanel = false }) {
             <div className="grid gap-4 sm:grid-cols-2">
               <Campo
                 etiqueta="RUT"
-                placeholder="12.345.678-9"
+                placeholder="12.345.678-5"
                 value={form.rut}
                 onChange={cambiarRut}
                 onBlur={() =>

@@ -11,6 +11,8 @@ export function validarRut(rut) {
 
   const cuerpo = limpio.slice(0, -1);
   const dv = limpio.slice(-1);
+  // Con solo ceros el módulo 11 da bien, pero no es el RUT de nadie
+  if (Number(cuerpo) === 0) return false;
 
   let suma = 0;
   let multiplicador = 2;
