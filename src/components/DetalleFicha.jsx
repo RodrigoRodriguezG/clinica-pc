@@ -1155,7 +1155,7 @@ function ListaNotas({
             className="flex items-start justify-between gap-3 rounded-control border border-slate-200 bg-white p-3"
           >
             <div>
-              <p className="text-slate-800">{o.texto}</p>
+              <p className="whitespace-pre-line text-slate-800">{o.texto}</p>
               <p className="mt-1 text-xs text-slate-500">
                 {nombreUsuario(o.autorId)} ·{" "}
                 {new Date(o.fecha).toLocaleString("es-CL")}

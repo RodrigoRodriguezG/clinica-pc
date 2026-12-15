@@ -170,36 +170,16 @@ export const iniciarReparacion = (ficha, tecnicoId) =>
     : ficha;
 
 // Paso 3: cómo llegó el equipo. Habilita el checklist
-export function registrarVerificacionInicial(ficha, tecnicoId, resultados) {
-  const verificacionInicial = crearVerificacion(tecnicoId, resultados);
-  return {
-    ...ficha,
-    verificacionInicial,
-    observaciones: [
-      ...ficha.observaciones,
-      nuevaObservacion(
-        tecnicoId,
-        resumenVerificacion("Verificación inicial", verificacionInicial),
-      ),
-    ],
-  };
-}
+export const registrarVerificacionInicial = (ficha, tecnicoId, resultados) => ({
+  ...ficha,
+  verificacionInicial: crearVerificacion(tecnicoId, resultados),
+});
 
 // Paso 6: cómo quedó el equipo después del trabajo
-export function registrarVerificacionFinal(ficha, tecnicoId, resultados) {
-  const verificacionFinal = crearVerificacion(tecnicoId, resultados);
-  return {
-    ...ficha,
-    verificacionFinal,
-    observaciones: [
-      ...ficha.observaciones,
-      nuevaObservacion(
-        tecnicoId,
-        resumenVerificacion("Verificación final", verificacionFinal),
-      ),
-    ],
-  };
-}
+export const registrarVerificacionFinal = (ficha, tecnicoId, resultados) => ({
+  ...ficha,
+  verificacionFinal: crearVerificacion(tecnicoId, resultados),
+});
 
 // El técnico termina el trabajo: la ficha queda "Listo" para la entrega
 export const cerrarFicha = (ficha, tecnicoId) => ({
@@ -215,17 +195,10 @@ export const cerrarFicha = (ficha, tecnicoId) => ({
 });
 
 // Paso 8: el propietario prueba su equipo con el técnico antes de llevárselo
-export function registrarPruebaConjunta(ficha, tecnicoId, form) {
-  const pruebaConjunta = nuevaPruebaConjunta(tecnicoId, form);
-  return {
-    ...ficha,
-    pruebaConjunta,
-    observaciones: [
-      ...ficha.observaciones,
-      nuevaObservacion(tecnicoId, resumenPruebaConjunta(pruebaConjunta)),
-    ],
-  };
-}
+export const registrarPruebaConjunta = (ficha, tecnicoId, form) => ({
+  ...ficha,
+  pruebaConjunta: nuevaPruebaConjunta(tecnicoId, form),
+});
 
 // El propietario retiró su equipo: la atención termina. Se crea el token de
 // la encuesta de satisfacción, que el propietario responde por QR
@@ -267,7 +240,7 @@ export const cerrarAnticipadamente = (ficha, tecnicoId, motivo) => ({
 // El técnico olvidó algo: la ficha vuelve a estar en trabajo, sin perder nada.
 // Sin datos técnicos guardados (cierre anticipado temprano) vuelve a "Recibido".
 // Se volverá a trabajar en el equipo: la verificación final y la prueba
-// conjunta ya no valen (su resumen queda en las observaciones)
+// conjunta ya no valen (su resumen queda en la observación)
 export const reabrirFicha = (ficha, tecnicoId, motivo) => ({
   ...ficha,
   verificacionFinal: null,
@@ -278,7 +251,20 @@ export const reabrirFicha = (ficha, tecnicoId, motivo) => ({
       : "Recibido",
   observaciones: [
     ...ficha.observaciones,
-    nuevaObservacion(tecnicoId, `Reabrió la ficha. Motivo: ${motivo}`),
+    nuevaObservacion(
+      tecnicoId,
+      [
+        `Reabrió la ficha. Motivo: ${motivo}`,
+        ficha.verificacionFinal &&
+          resumenVerificacion(
+            "Verificación final anterior",
+            ficha.verificacionFinal,
+          ),
+        ficha.pruebaConjunta && resumenPruebaConjunta(ficha.pruebaConjunta),
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    ),
   ],
 });
 

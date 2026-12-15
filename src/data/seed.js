@@ -4,13 +4,8 @@ import {
   copiarRolesBase,
   plantillasBaseDe,
 } from "../constantes.js";
-import { resumenPruebaConjunta } from "../lib/entrega.js";
 import { TEXTO_EN_REPARACION, TEXTO_RUT_VERIFICADO } from "../lib/fichas.js";
-import {
-  FUNCIONA,
-  PRUEBAS,
-  resumenVerificacion,
-} from "../lib/verificaciones.js";
+import { FUNCIONA, PRUEBAS } from "../lib/verificaciones.js";
 
 const PLANTILLA = Object.fromEntries(PLANTILLAS_SERVICIO.map((p) => [p.id, p]));
 
@@ -70,21 +65,6 @@ const completarFicha = (ficha) => {
   const automaticas = [
     [f.creada, f.recepcionistaId, TEXTO_RUT_VERIFICADO],
     f.trabajo && [masTarde(5), primerTecnico, TEXTO_EN_REPARACION],
-    f.verificacionInicial && [
-      f.verificacionInicial.fecha,
-      f.verificacionInicial.autorId,
-      resumenVerificacion("Verificación inicial", f.verificacionInicial),
-    ],
-    f.verificacionFinal && [
-      f.verificacionFinal.fecha,
-      f.verificacionFinal.autorId,
-      resumenVerificacion("Verificación final", f.verificacionFinal),
-    ],
-    f.pruebaConjunta && [
-      f.pruebaConjunta.fecha,
-      f.pruebaConjunta.autorId,
-      resumenPruebaConjunta(f.pruebaConjunta),
-    ],
   ]
     .filter(Boolean)
     .map(([fecha, autorId, texto], n) => ({

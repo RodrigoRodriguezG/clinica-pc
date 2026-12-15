@@ -2,6 +2,8 @@ import { useApp } from "../store.jsx";
 import { nombreClinica } from "../lib/clinicas.js";
 import { formatearFecha } from "../lib/fechas.js";
 import { seccionesChecklist, textoServicios } from "../lib/checklists.js";
+import { resumenPruebaConjunta } from "../lib/entrega.js";
+import { resumenVerificacion } from "../lib/verificaciones.js";
 import Boton from "./ui/Boton.jsx";
 import Insignia from "./ui/Insignia.jsx";
 import Tarjeta from "./ui/Tarjeta.jsx";
@@ -17,6 +19,13 @@ export default function AtencionAnterior({ ficha, onCerrar }) {
     .map((s) => ({ ...s, items: s.items.filter((i) => i.ok === false) }))
     .filter((s) => s.items.length > 0);
   const variosServicios = ficha.servicios.length > 1;
+  const pruebas = [
+    ficha.verificacionInicial &&
+      resumenVerificacion("Verificación inicial", ficha.verificacionInicial),
+    ficha.verificacionFinal &&
+      resumenVerificacion("Verificación final", ficha.verificacionFinal),
+    ficha.pruebaConjunta && resumenPruebaConjunta(ficha.pruebaConjunta),
+  ].filter(Boolean);
 
   return (
     <Tarjeta as="section" className="mt-4 bg-slate-50 p-4 sm:p-5">
@@ -88,6 +97,17 @@ export default function AtencionAnterior({ ficha, onCerrar }) {
         )}
       </div>
 
+      {pruebas.length > 0 && (
+        <div className="mt-4 space-y-1 text-sm">
+          <p className="font-semibold text-slate-700">Pruebas del equipo</p>
+          <ul className="list-disc space-y-1 pl-5 text-slate-700">
+            {pruebas.map((texto) => (
+              <li key={texto}>{texto}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {(ficha.anotaciones ?? []).length > 0 && (
         <div className="mt-4 space-y-1 text-sm">
           <p className="font-semibold text-slate-700">
@@ -112,7 +132,7 @@ export default function AtencionAnterior({ ficha, onCerrar }) {
                 key={o.id}
                 className="rounded-control border border-slate-200 bg-white p-3"
               >
-                {o.texto}{" "}
+                <span className="whitespace-pre-line">{o.texto}</span>{" "}
                 <span className="text-slate-600">
                   ({nombreUsuario(o.autorId)},{" "}
                   {new Date(o.fecha).toLocaleString("es-CL")})
