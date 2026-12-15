@@ -32,7 +32,7 @@ const posicionEstado = (estado) => {
   return i === -1 ? ESTADOS_FICHA.length : i;
 };
 
-const columnasFichas = ({ usuario, esTecnico, verTodas }) =>
+const columnasFichas = (verTodas) =>
   [
     {
       id: "ficha",
@@ -54,11 +54,6 @@ const columnasFichas = ({ usuario, esTecnico, verTodas }) =>
             {ficha.numero} · {clinica}
           </DatoSecundario>
           <DatoSecundario hasta="lg">{formatearFecha(fecha)}</DatoSecundario>
-          {esTecnico && !ficha.tecnicosIds.includes(usuario.id) && (
-            <Insignia tono="blanco" punto={false} className="mt-1.5">
-              Historial del equipo
-            </Insignia>
-          )}
         </>
       ),
     },
@@ -190,7 +185,7 @@ export default function Fichas() {
         fecha: fechaLocal(f.creada),
       };
     });
-  const columnas = columnasFichas({ usuario, esTecnico, verTodas });
+  const columnas = columnasFichas(verTodas);
 
   const hayFiltros =
     filtros.texto ||
