@@ -6,6 +6,7 @@ import { validarRut, formatearRut, mismoRut } from "../lib/rut.js";
 import { normalizar, normalizarTelefono } from "../lib/texto.js";
 import Alerta from "../components/ui/Alerta.jsx";
 import Boton from "../components/ui/Boton.jsx";
+import TerminosInscripcion from "../components/TerminosInscripcion.jsx";
 import Campo from "../components/ui/Campo.jsx";
 import EstadoVacio from "../components/ui/EstadoVacio.jsx";
 import Insignia from "../components/ui/Insignia.jsx";
@@ -901,20 +902,24 @@ export default function FormInscripcion({ enPanel = false }) {
 
           {/* Términos y condiciones: solo en la inscripción por QR */}
           {!esPresencial && (
-            <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-neutral-200 bg-neutral-50 p-3.5 text-sm leading-relaxed text-neutral-700 transition-colors duration-150 hover:border-neutral-300">
-              <input
-                type="checkbox"
-                className="mt-0.5 h-4 w-4 shrink-0"
-                checked={form.aceptaTerminos}
-                onChange={cambiar("aceptaTerminos")}
-                required
-              />
-              <span>
-                Acepto los términos y condiciones. Autorizo el uso de mis datos
-                personales únicamente para la gestión de la Clínica del PC,
-                conforme a la Ley 19.628 sobre protección de la vida privada.
-              </span>
-            </label>
+            <div className="space-y-2">
+              <TerminosInscripcion />
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-neutral-200 bg-neutral-50 p-3.5 text-sm leading-relaxed text-neutral-700 transition-colors duration-150 hover:border-neutral-300">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  checked={form.aceptaTerminos}
+                  onChange={cambiar("aceptaTerminos")}
+                  required
+                />
+                <span>
+                  Acepto los términos y condiciones. Autorizo el uso de mis datos
+                  personales únicamente para la gestión de la Clínica del PC,
+                  conforme a la Ley 19.628 sobre protección de la vida privada y a
+                  la Ley 21.719, que la actualiza.
+                </span>
+              </label>
+            </div>
           )}
 
           {error && (
