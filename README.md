@@ -15,6 +15,16 @@ Abre la dirección que muestra la terminal, en un navegador actualizado.
 
 Para ingresar, despliega **Cuentas de demostración** en el inicio de sesión y elige una. **Restablecer datos demo**, en el menú lateral, vuelve todo al estado inicial.
 
+## Desplegar en PythonAnywhere
+
+1. Genera el sitio con `npm install` y `npm run build`. Queda en la carpeta `dist`.
+   - En tu computador: comprime el contenido de `dist`, súbelo en **Files** y descomprímelo en una consola Bash.
+   - En PythonAnywhere: clona el repositorio en una consola Bash, instala Node con nvm y ejecuta los mismos comandos.
+2. En **Web**, crea una aplicación con **Manual configuration**. La versión de Python da lo mismo.
+3. En **Static files**, agrega la URL `/` con la ruta completa de la carpeta, por ejemplo `/home/tu-usuario/clinica-pc/dist`.
+4. Pulsa **Reload** y abre el sitio con `https://`.
+5. Genera el QR de inscripción desde el sitio publicado: el enlace usa la dirección donde está abierto.
+
 ## Flujo de atención
 
 | Paso | Dónde | Quién |
