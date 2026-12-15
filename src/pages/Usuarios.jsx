@@ -80,9 +80,6 @@ const columnasUsuarios = (datos, yo) => [
           <span className="font-normal text-slate-500"> (tú)</span>
         )}
         <DatoSecundario>{u.correo}</DatoSecundario>
-        <DatoSecundario>
-          {u.rut ? `RUT ${u.rut}` : "Sin RUT"}
-        </DatoSecundario>
         <DatoSecundario hasta="md">
           {nombreRol(datos, u.rol)}
         </DatoSecundario>
