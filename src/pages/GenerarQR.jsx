@@ -1,28 +1,32 @@
 import { useEffect, useState } from "react";
 import { useApp } from "../store.jsx";
-import { SEDES, SIGLA_SEDE } from "../constantes.js";
-import { activaMasReciente } from "../lib/clinicas.js";
+import { SIGLA_SEDE } from "../constantes.js";
+import { clinicasParaInscribir } from "../lib/clinicas.js";
 import { formatearFecha } from "../lib/fechas.js";
 import { perteneceATodas } from "../lib/sedes.js";
 import { useCodigoQR } from "../lib/useCodigoQR.js";
 import Campo from "../components/ui/Campo.jsx";
 import CodigoQR from "../components/CodigoQR.jsx";
 import HojaQR from "../components/HojaQR.jsx";
+import OpcionesClinica from "../components/OpcionesClinica.jsx";
 import Alerta from "../components/ui/Alerta.jsx";
 import Boton from "../components/ui/Boton.jsx";
 import Encabezado from "../components/ui/Encabezado.jsx";
+import EstadoVacio from "../components/ui/EstadoVacio.jsx";
 import Tarjeta from "../components/ui/Tarjeta.jsx";
 import {
   IconoCheck,
+  IconoClinicas,
   IconoCopiar,
   IconoImprimir,
   IconoInscripcion,
 } from "../components/ui/iconos.jsx";
 
-// Enlace público al formulario de inscripción de una sede (la app usa
-// HashRouter). La sigla de la sede asocia cada inscripción a su sede
-const enlaceInscripcion = (sigla) =>
-  `${window.location.origin}${window.location.pathname}#/inscripcion?sede=${sigla}`;
+// Enlace público al formulario de inscripción de una clínica (la app usa
+// HashRouter). Lleva también la sede, por si el navegador del propietario no
+// conoce la clínica (ver FormInscripcion)
+const enlaceInscripcion = (clinica) =>
+  `${window.location.origin}${window.location.pathname}#/inscripcion?clinicaId=${clinica.id}&sede=${SIGLA_SEDE[clinica.sede]}`;
 
 // ["2026-12-01", "2026-12-02"] -> "01-12-2026 y 02-12-2026"
 const listarDias = (dias) =>
@@ -35,18 +39,17 @@ const esLocal = () =>
 
 export default function GenerarQR() {
   const { datos, usuario } = useApp();
-  // Quien tiene sede genera el QR de su sede; sin sede, la elige. El
-  // administrador siempre la elige
-  const eligeSede = perteneceATodas(usuario) || !usuario.sede;
-  const [sedeElegida, setSedeElegida] = useState(SEDES[0]);
-  const sede = eligeSede ? sedeElegida : usuario.sede;
-  const sigla = SIGLA_SEDE[sede];
-  const enlace = enlaceInscripcion(sigla);
-  const { imagen, error: errorQR } = useCodigoQR(enlace);
-  // La hoja impresa anuncia la clínica activa de la sede, si hay
-  const clinica = activaMasReciente(
-    datos.clinicas.filter((c) => c.sede === sede),
+  // El QR es de una clínica abierta: quien tiene sede elige entre las de su
+  // sede; el administrador (o quien no tiene sede), entre todas
+  const todas = perteneceATodas(usuario) || !usuario.sede;
+  const clinicas = clinicasParaInscribir(datos).filter(
+    (c) => todas || c.sede === usuario.sede,
   );
+  const [clinicaId, setClinicaId] = useState("");
+  const clinica =
+    clinicas.find((c) => c.id === clinicaId) ?? clinicas[0] ?? null;
+  const enlace = clinica ? enlaceInscripcion(clinica) : "";
+  const { imagen, error: errorQR } = useCodigoQR(enlace);
   const [errorCopia, setErrorCopia] = useState("");
   const error = errorQR || errorCopia;
   const [copiado, setCopiado] = useState(false);
@@ -66,28 +69,40 @@ export default function GenerarQR() {
     }
   };
 
+  const encabezado = (
+    <Encabezado
+      eyebrow={clinica ? `${clinica.nombre} · ${clinica.sede}` : undefined}
+      titulo="QR de inscripción"
+      descripcion="Código para que los propietarios se inscriban desde su celular."
+    />
+  );
+
+  if (!clinica)
+    return (
+      <div className="space-y-6">
+        {encabezado}
+        <EstadoVacio
+          icono={<IconoClinicas className="h-6 w-6" />}
+          titulo="No hay clínicas abiertas"
+          descripcion="Para generar el código tiene que haber una clínica activa o programada."
+        />
+      </div>
+    );
+
   return (
     <div className="space-y-6">
-      <Encabezado
-        eyebrow={sede}
-        titulo="QR de inscripción"
-        descripcion="Código para que los propietarios se inscriban desde su celular."
-      />
+      {encabezado}
 
-      {eligeSede && (
+      {clinicas.length > 1 && (
         <Campo
           as="select"
-          etiqueta="Sede del QR"
+          etiqueta="Clínica del QR"
           className="sm:max-w-sm"
-          value={sedeElegida}
-          onChange={(e) => setSedeElegida(e.target.value)}
-          ayuda="Elige para qué sede es el código."
+          value={clinica.id}
+          onChange={(e) => setClinicaId(e.target.value)}
+          ayuda="El código es de esta clínica y deja de servir al cerrarla."
         >
-          {SEDES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
+          <OpcionesClinica clinicas={clinicas} />
         </Campo>
       )}
 
@@ -157,9 +172,9 @@ export default function GenerarQR() {
 
       <HojaQR
         imagen={imagen}
-        titulo={clinica?.nombre ?? "Clínica del PC"}
+        titulo={clinica.nombre}
         instruccion="Escanea el código para inscribir tu equipo"
-        datos={clinica ? [listarDias(clinica.dias), sede] : [sede]}
+        datos={[listarDias(clinica.dias), clinica.sede].filter(Boolean)}
       />
     </div>
   );

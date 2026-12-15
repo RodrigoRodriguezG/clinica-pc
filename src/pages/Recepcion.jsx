@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../store.jsx";
-import { ESTADO_POR_REASIGNAR, SIGLA_SEDE } from "../constantes.js";
+import { ESTADO_POR_REASIGNAR } from "../constantes.js";
 import { limpiarRut, enmascararRut } from "../lib/rut.js";
 import { comunaYSector, normalizar, nombreCompleto } from "../lib/texto.js";
 import { estaAbierta, fichasDeEquipo } from "../lib/fichas.js";
@@ -46,10 +46,10 @@ export default function Recepcion() {
     clinicas.length === 1
       ? clinicas[0]
       : (clinicas.find((c) => c.id === clinicaId) ?? null);
-  // Inscribir parte con la sede de la clínica elegida
+  // Inscribir parte con la clínica elegida
   const enlaceInscribir =
     eligeClinica && clinica
-      ? `/inscripcion?sede=${SIGLA_SEDE[clinica.sede]}`
+      ? `/inscripcion?clinicaId=${clinica.id}`
       : "/inscripcion";
   const abiertaAhora = (f) => estaAbierta(datos, f);
 

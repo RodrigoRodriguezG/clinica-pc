@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useApp } from "../store.jsx";
-import { SEDES, SERVICIOS, SIGLA_SEDE } from "../constantes.js";
+import { SERVICIOS } from "../constantes.js";
 import { validarRut, formatearRut, mismoRut } from "../lib/rut.js";
 import { normalizar, normalizarTelefono } from "../lib/texto.js";
 import Alerta from "../components/ui/Alerta.jsx";
@@ -11,9 +11,12 @@ import EstadoVacio from "../components/ui/EstadoVacio.jsx";
 import Insignia from "../components/ui/Insignia.jsx";
 import Tarjeta from "../components/ui/Tarjeta.jsx";
 import MarcoPublico from "../components/MarcoPublico.jsx";
+import OpcionesClinica from "../components/OpcionesClinica.jsx";
+import { clinicaCerrada, clinicasParaInscribir } from "../lib/clinicas.js";
 import { perteneceATodas, siglaASede } from "../lib/sedes.js";
 import {
   IconoCheckCircle,
+  IconoClinicas,
   IconoDocumento,
   IconoMas,
   IconoMonitor,
@@ -220,33 +223,49 @@ export default function FormInscripcion({ enPanel = false }) {
   const { datos, actualizar, usuario } = useApp();
   const navegar = useNavigate();
   const { search } = useLocation();
-  // Toda inscripción pertenece a una sede: en el panel es la de quien
-  // inscribe; desde el QR viene en el enlace (#/inscripcion?sede=LA). El
-  // administrador pertenece a todas: la elige, y también queda en la URL
-  const eligeSede = enPanel && perteneceATodas(usuario);
-  const sede =
-    enPanel && !eligeSede
-      ? usuario?.sede || null
-      : siglaASede(new URLSearchParams(search).get("sede"));
-  const selectorSede = eligeSede && (
+  // Toda inscripción pertenece a una sede. En el panel es la de quien inscribe,
+  // pero el administrador pertenece a todas: elige una clínica (queda en la URL)
+  // y se usa su sede. Como en Recepción, si hay varias no se propone ninguna
+  const parametros = new URLSearchParams(search);
+  const clinicaId = parametros.get("clinicaId");
+  const eligeClinica = enPanel && perteneceATodas(usuario);
+  const clinicas = eligeClinica ? clinicasParaInscribir(datos) : [];
+  let clinica = null;
+  let sede;
+  if (eligeClinica) {
+    clinica =
+      clinicas.length === 1
+        ? clinicas[0]
+        : (clinicas.find((c) => c.id === clinicaId) ?? null);
+    sede = clinica?.sede ?? null;
+  } else if (enPanel) {
+    sede = usuario?.sede || null;
+  } else {
+    // El QR es de una clínica (#/inscripcion?clinicaId=c2&sede=LA). La sede del
+    // enlace es el respaldo: los datos se guardan en cada navegador y el del
+    // propietario puede no conocer la clínica. También sirve a los QR antiguos,
+    // que solo llevan la sede
+    clinica = datos.clinicas.find((c) => c.id === clinicaId) ?? null;
+    sede = clinica?.sede ?? siglaASede(parametros.get("sede"));
+  }
+  // Recepción sigue con la misma clínica
+  const rutaRecepcion = clinica
+    ? `/recepcion?clinicaId=${clinica.id}`
+    : "/recepcion";
+  const selectorClinica = clinicas.length > 0 && (
     <Campo
       as="select"
-      etiqueta="Sede"
+      etiqueta="Clínica"
       className="mb-5 sm:max-w-sm"
-      value={sede ?? ""}
+      value={clinica?.id ?? ""}
       onChange={(e) =>
-        navegar(`/inscripcion?sede=${SIGLA_SEDE[e.target.value]}`, {
-          replace: true,
-        })
+        navegar(`/inscripcion?clinicaId=${e.target.value}`, { replace: true })
       }
-      ayuda="La inscripción queda en la sede elegida."
+      disabled={clinicas.length === 1}
+      ayuda="La inscripción queda en la sede de esta clínica y se ve en todas sus clínicas activas."
     >
-      {!sede && <option value="">Elige una sede</option>}
-      {SEDES.map((s) => (
-        <option key={s} value={s}>
-          {s}
-        </option>
-      ))}
+      {!clinica && <option value="">Elige una clínica</option>}
+      <OpcionesClinica clinicas={clinicas} />
     </Campo>
   );
 
@@ -437,19 +456,37 @@ export default function FormInscripcion({ enPanel = false }) {
     setInscrito(registrado);
   };
 
-  if (!sede && eligeSede)
+  // Con `inscrito` se sigue mostrando el comprobante aunque la clínica se cierre
+  if (eligeClinica && !clinica && !inscrito)
     return (
       <MarcoInscripcion enPanel={enPanel}>
-        {selectorSede}
+        {selectorClinica}
         <EstadoVacio
-          icono={<IconoUsuarios className="h-6 w-6" />}
-          titulo="Elige una sede"
-          descripcion="Después podrás completar los datos del propietario y sus equipos."
+          icono={<IconoClinicas className="h-6 w-6" />}
+          titulo={
+            clinicas.length > 0 ? "Elige una clínica" : "No hay clínicas abiertas"
+          }
+          descripcion={
+            clinicas.length > 0
+              ? "Después podrás completar los datos del propietario y sus equipos."
+              : "Crea o reabre una clínica para inscribir propietarios."
+          }
         />
       </MarcoInscripcion>
     );
 
-  if (!sede)
+  if (clinicaCerrada(clinica) && !inscrito)
+    return (
+      <MarcoInscripcion enPanel={enPanel}>
+        <div className="mx-auto max-w-xl">
+          <Alerta variante="aviso" titulo="Inscripciones cerradas">
+            {clinica.nombre} ({clinica.sede}) ya no recibe inscripciones.
+          </Alerta>
+        </div>
+      </MarcoInscripcion>
+    );
+
+  if (!sede && !inscrito)
     return (
       <MarcoInscripcion enPanel={enPanel}>
         <div className="mx-auto max-w-xl">
@@ -463,7 +500,7 @@ export default function FormInscripcion({ enPanel = false }) {
           >
             {enPanel
               ? "Cada inscripción pertenece a una sede. Pídele al administrador que te asigne una antes de inscribir propietarios."
-              : "Este enlace no indica la sede de la Clínica del PC. Escanea el código QR de tu sede para inscribirte."}
+              : "Este enlace no indica a qué Clínica del PC corresponde. Escanea el código QR de la clínica para inscribirte."}
           </Alerta>
         </div>
       </MarcoInscripcion>
@@ -580,7 +617,7 @@ export default function FormInscripcion({ enPanel = false }) {
                   </Boton>
                   <Boton
                     variante="secundario"
-                    onClick={() => navegar("/recepcion")}
+                    onClick={() => navegar(rutaRecepcion)}
                   >
                     Ir a recepción
                   </Boton>
@@ -595,7 +632,7 @@ export default function FormInscripcion({ enPanel = false }) {
 
   return (
     <MarcoInscripcion enPanel={enPanel}>
-      {selectorSede}
+      {selectorClinica}
       <Tarjeta className="overflow-hidden">
         <div className="border-b border-neutral-200 bg-white p-5 sm:p-7">
           <div className="flex items-start gap-3">
@@ -607,7 +644,7 @@ export default function FormInscripcion({ enPanel = false }) {
             </span>
             <div className="min-w-0 space-y-1">
               <p className="text-xs font-semibold uppercase tracking-wide text-inacap">
-                {sede}
+                {clinica ? `${clinica.nombre} · ${sede}` : sede}
               </p>
               <h1 className="text-2xl font-bold tracking-tight text-tinta">
                 Inscripción a la Clínica del PC
@@ -894,7 +931,7 @@ export default function FormInscripcion({ enPanel = false }) {
             {enPanel && (
               <Boton
                 variante="secundario"
-                onClick={() => navegar("/recepcion")}
+                onClick={() => navegar(rutaRecepcion)}
               >
                 Cancelar
               </Boton>

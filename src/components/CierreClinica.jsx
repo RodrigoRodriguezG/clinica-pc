@@ -114,7 +114,8 @@ export default function CierreClinica({ clinica }) {
             <>
               <p>
                 No se podrán recibir equipos ni modificar su personal, sus
-                checklists o sus fichas. Puedes reabrirla cuando quieras.
+                checklists o sus fichas, y su QR de inscripción dejará de
+                funcionar. Puedes reabrirla cuando quieras.
               </p>
               {pendientes > 0 && (
                 <p className="mt-2 font-semibold">

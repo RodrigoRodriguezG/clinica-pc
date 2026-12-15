@@ -121,6 +121,17 @@ export function clinicasDeTrabajo(datos, usuario) {
   return asignada ? [asignada] : [];
 }
 
+// Clínicas abiertas a inscripciones: las no cerradas. Incluye las programadas,
+// para inscribir antes de que empiecen. Primero las activas más recientes
+export const clinicasParaInscribir = (datos) =>
+  datos.clinicas
+    .filter((c) => !clinicaCerrada(c))
+    .sort(
+      (a, b) =>
+        clinicaEsActiva(b) - clinicaEsActiva(a) ||
+        anioDeClinica(b) - anioDeClinica(a),
+    );
+
 // Otra clínica del mismo año donde la persona ya está asignada (null si no
 // hay). Las cerradas no cuentan: su personal puede pasar a otra
 export const asignacionEnOtraClinica = (datos, clinica, usuarioId) =>
