@@ -3,6 +3,7 @@ import {
   LARGO_NOTA_PRUEBA,
   PRUEBAS,
   RESULTADOS_PRUEBA,
+  empeoro,
   validarVerificacion,
 } from "../lib/verificaciones.js";
 import Alerta from "./ui/Alerta.jsx";
@@ -20,11 +21,12 @@ function ResultadoPrueba({ valor }) {
 }
 
 // Verificación de funcionamiento del equipo. Con `editable` es un formulario;
-// si no, muestra lo registrado.
+// si no, muestra lo registrado. La final recibe la `inicial` para compararlas.
 export default function VerificacionEquipo({
   titulo,
   ayuda,
   verificacion,
+  inicial = null,
   editable,
   nombreUsuario,
   onGuardar,
@@ -39,7 +41,7 @@ export default function VerificacionEquipo({
 
   const guardar = (e) => {
     e.preventDefault();
-    const motivo = validarVerificacion(resultados);
+    const motivo = validarVerificacion(resultados, inicial);
     if (motivo) return setError(motivo);
     onGuardar(resultados);
   };
@@ -74,6 +76,12 @@ export default function VerificacionEquipo({
               >
                 <div className="min-w-0">
                   <p className="font-medium text-slate-800">{texto}</p>
+                  {inicial && (
+                    <p className="text-xs text-slate-500">
+                      Al recibir:{" "}
+                      {buscarResultado(inicial.resultados[id].valor)?.texto}
+                    </p>
+                  )}
                   {r?.nota && (
                     <p className="text-xs text-slate-600 wrap-anywhere">
                       {r.nota}
@@ -92,11 +100,20 @@ export default function VerificacionEquipo({
           <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
             {PRUEBAS.map(({ id, texto }) => {
               const r = resultados[id] ?? {};
+              const explicar = empeoro(id, resultados, inicial);
               return (
                 <fieldset key={id} className="space-y-2 px-3 py-3 sm:px-4">
                   <legend className="float-left font-medium text-slate-800">
                     {texto}
                   </legend>
+                  {inicial && (
+                    <p className="clear-both text-xs text-slate-500">
+                      Al recibir:{" "}
+                      {buscarResultado(inicial.resultados[id].valor)?.texto}
+                      {inicial.resultados[id].nota &&
+                        ` (${inicial.resultados[id].nota})`}
+                    </p>
+                  )}
                   <div className="clear-both flex flex-wrap gap-2">
                     {RESULTADOS_PRUEBA.map(({ valor, texto: opcion }) => (
                       <label
@@ -119,11 +136,18 @@ export default function VerificacionEquipo({
                       </label>
                     ))}
                   </div>
+                  {explicar && (
+                    <p className="text-xs font-semibold text-inacap-oscuro">
+                      Funcionaba al recibir el equipo: explica qué pasó.
+                    </p>
+                  )}
                   {r.valor && (
                     <Campo
                       etiqueta={`Nota de ${texto}`}
                       etiquetaOculta
-                      placeholder="Nota (opcional)"
+                      placeholder={
+                        explicar ? "Nota (obligatoria)" : "Nota (opcional)"
+                      }
                       maxLength={LARGO_NOTA_PRUEBA}
                       value={r.nota ?? ""}
                       onChange={(e) => cambiar(id, { nota: e.target.value })}

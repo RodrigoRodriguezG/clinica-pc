@@ -159,6 +159,7 @@ const migrar = (datos) =>
           // La verificación de funcionamiento llegó después: las fichas en
           // trabajo la registran antes de seguir con el checklist
           verificacionInicial: f.verificacionInicial ?? null,
+          verificacionFinal: f.verificacionFinal ?? null,
         };
         return ficha.estado === "Entregado" && !ficha.tokenEncuesta
           ? { ...ficha, tokenEncuesta: crypto.randomUUID() }

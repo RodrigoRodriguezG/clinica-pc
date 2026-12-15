@@ -70,6 +70,13 @@ export const puedeEditarFicha = (usuario, ficha, clinica) =>
 export const puedeVerificarInicial = (ficha) =>
   !ficha.verificacionInicial || ficha.checklist.every((i) => i.ok === null);
 
+export const checklistCompleto = (ficha) =>
+  ficha.checklist.every((i) => i.ok !== null);
+
+// Para cerrarla, el trabajo terminó y se comprobó cómo quedó el equipo
+export const puedeCerrarFicha = (ficha) =>
+  checklistCompleto(ficha) && Boolean(ficha.verificacionFinal);
+
 // Rechazar, cerrar anticipadamente o cerrar la ficha: mismas condiciones que editar
 export const puedeRechazarOCerrar = puedeEditarFicha;
 
@@ -167,6 +174,22 @@ export function registrarVerificacionInicial(ficha, tecnicoId, resultados) {
   };
 }
 
+// Paso 6: cómo quedó el equipo después del trabajo
+export function registrarVerificacionFinal(ficha, tecnicoId, resultados) {
+  const verificacionFinal = crearVerificacion(tecnicoId, resultados);
+  return {
+    ...ficha,
+    verificacionFinal,
+    observaciones: [
+      ...ficha.observaciones,
+      nuevaObservacion(
+        tecnicoId,
+        resumenVerificacion("Verificación final", verificacionFinal),
+      ),
+    ],
+  };
+}
+
 // El técnico termina el trabajo: la ficha queda "Listo" para la entrega
 export const cerrarFicha = (ficha, tecnicoId) => ({
   ...ficha,
@@ -203,9 +226,12 @@ export const cerrarAnticipadamente = (ficha, tecnicoId, motivo) => ({
 });
 
 // El técnico olvidó algo: la ficha vuelve a estar en trabajo, sin perder nada.
-// Sin datos técnicos guardados (cierre anticipado temprano) vuelve a "Recibido"
+// Sin datos técnicos guardados (cierre anticipado temprano) vuelve a "Recibido".
+// Se volverá a trabajar en el equipo: la verificación final ya no vale (su
+// resumen queda en las observaciones)
 export const reabrirFicha = (ficha, tecnicoId, motivo) => ({
   ...ficha,
+  verificacionFinal: null,
   estado:
     ficha.trabajo && ficha.plantillaIds.length > 0
       ? ESTADO_EN_REPARACION

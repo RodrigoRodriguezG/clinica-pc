@@ -22,6 +22,9 @@ import {
   iniciarReparacion,
   puedeVerificarInicial,
   registrarVerificacionInicial,
+  registrarVerificacionFinal,
+  checklistCompleto,
+  puedeCerrarFicha,
 } from "../lib/fichas.js";
 import {
   RESULTADO,
@@ -140,7 +143,7 @@ export default function DetalleFicha({ ficha, onRechazada }) {
     secciones[0];
 
   const revisados = ficha.checklist.filter((i) => i.ok !== null).length;
-  const checklistCompleto = revisados === ficha.checklist.length;
+  const trabajoCompleto = datosCompletos && checklistCompleto(ficha);
 
   // Busca atenciones anteriores con el mismo número de serie en otros equipos
   const serieBuscada = normalizar(datosForm.numeroSerie.trim());
@@ -241,6 +244,9 @@ export default function DetalleFicha({ ficha, onRechazada }) {
       fichas: d.fichas.map((f) => {
         if (f.id !== ficha.id) return f;
         let actualizada = iniciarReparacion({ ...f, trabajo }, usuario.id);
+        // Con otros servicios cambia el trabajo: hay que verificar de nuevo
+        if (quitados.length + agregados.length > 0)
+          actualizada = { ...actualizada, verificacionFinal: null };
         for (const id of quitados)
           actualizada = quitarPlantilla(actualizada, id);
         for (const p of agregados)
@@ -270,10 +276,17 @@ export default function DetalleFicha({ ficha, onRechazada }) {
     setPestana("checklist");
   };
 
-  // Pulsar la opción ya marcada la desmarca: el ítem vuelve a pendiente
+  const guardarFinal = (resultados) => {
+    modificar((f) => registrarVerificacionFinal(f, usuario.id, resultados));
+    setAviso("Verificación final guardada. Ya puedes cerrar la ficha.");
+  };
+
+  // Pulsar la opción ya marcada la desmarca: el ítem vuelve a pendiente. La
+  // verificación final se hace al terminar: si el checklist cambia, se repite
   const cambiarItem = (plantillaId, itemId, clave) =>
     modificar((f) => ({
       ...f,
+      verificacionFinal: null,
       checklist: f.checklist.map((i) =>
         i.plantillaId !== plantillaId || i.itemId !== itemId
           ? i
@@ -367,6 +380,11 @@ export default function DetalleFicha({ ficha, onRechazada }) {
       id: "checklist",
       etiqueta: `Checklist (${revisados}/${ficha.checklist.length})`,
       disabled: bloqueado || faltaInicial,
+    },
+    {
+      id: "final",
+      etiqueta: "Verificación final",
+      disabled: editable && (faltaInicial || !trabajoCompleto),
     },
     {
       id: "observaciones",
@@ -773,6 +791,20 @@ export default function DetalleFicha({ ficha, onRechazada }) {
         </section>
       )}
 
+      {pestana === "final" && (
+        <VerificacionEquipo
+          // Al guardarla se vuelve a montar con lo registrado
+          key={ficha.verificacionFinal?.fecha ?? "pendiente"}
+          titulo="Verificación final de funcionamiento"
+          ayuda="Repite las mismas pruebas con el trabajo terminado. Si cambias el checklist después, tendrás que hacerla de nuevo."
+          verificacion={ficha.verificacionFinal}
+          inicial={ficha.verificacionInicial}
+          editable={editable}
+          nombreUsuario={nombreUsuario}
+          onGuardar={guardarFinal}
+        />
+      )}
+
       {pestana === "observaciones" && (
         <ListaNotas
           notas={ficha.observaciones}
@@ -804,10 +836,27 @@ export default function DetalleFicha({ ficha, onRechazada }) {
       )}
 
       {/* Cerrar la ficha: el trabajo terminó y el equipo queda Listo.
-          Solo aparece con los datos técnicos guardados y el checklist completo */}
+          Solo aparece con los datos técnicos guardados, el checklist completo y
+          la verificación final */}
       {puedeRechazarOCerrar(usuario, ficha, clinica) &&
-        datosCompletos &&
-        checklistCompleto && (
+        trabajoCompleto &&
+        !puedeCerrarFicha(ficha) &&
+        pestana !== "final" && (
+          <Alerta
+            variante="info"
+            titulo="Checklist completo"
+            acciones={
+              <Boton tamano="sm" onClick={() => irA("final")}>
+                Ir a la verificación final
+              </Boton>
+            }
+          >
+            Comprueba que el equipo quedó funcionando para poder cerrar la ficha.
+          </Alerta>
+        )}
+      {puedeRechazarOCerrar(usuario, ficha, clinica) &&
+        trabajoCompleto &&
+        puedeCerrarFicha(ficha) && (
         <section className="space-y-3 border-t border-slate-200 pt-4">
           <h3 className="font-semibold text-slate-900">
             ¿Terminaste el trabajo?

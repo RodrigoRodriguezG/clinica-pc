@@ -67,6 +67,7 @@ export default function FormularioFicha({
       observaciones: [],
       anotaciones: [],
       verificacionInicial: null,
+      verificacionFinal: null,
       creada: new Date().toISOString(),
       cerrada: null,
     };

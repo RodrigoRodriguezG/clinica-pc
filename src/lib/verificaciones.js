@@ -35,10 +35,23 @@ export const crearVerificacion = (autorId, resultados) => ({
   ),
 });
 
-// Mensaje de error, o null si se puede guardar
-export function validarVerificacion(resultados) {
+// ¿Funcionaba al recibirlo y ahora no se puede asegurar? Hay que explicarlo
+export const empeoro = (id, resultados, inicial) =>
+  inicial?.resultados[id]?.valor === FUNCIONA &&
+  Boolean(resultados[id]?.valor) &&
+  resultados[id].valor !== FUNCIONA;
+
+// Mensaje de error, o null si se puede guardar. `inicial` solo se pasa al
+// validar la verificación final, que se compara con ella
+export function validarVerificacion(resultados, inicial = null) {
   const falta = PRUEBAS.find(({ id }) => !resultados[id]?.valor);
   if (falta) return `Marca el resultado de todas las pruebas. Falta: ${falta.texto}.`;
+  const sinExplicar = PRUEBAS.find(
+    ({ id }) =>
+      empeoro(id, resultados, inicial) && !resultados[id].nota?.trim(),
+  );
+  if (sinExplicar)
+    return `${sinExplicar.texto} funcionaba al recibir el equipo: explica en la nota qué pasó.`;
   return null;
 }
 
