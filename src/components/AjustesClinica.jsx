@@ -7,6 +7,7 @@ import {
   clinicaCerrada,
   nombreClinica,
 } from "../lib/clinicas.js";
+import { perteneceATodas } from "../lib/sedes.js";
 import { cx } from "./ui/cx.js";
 
 // Personal de una clínica cerrada: solo lectura
@@ -51,12 +52,13 @@ export default function AjustesClinica({ clinica }) {
   const cerrada = clinicaCerrada(clinica);
 
   // Personas que pueden trabajar en una clínica: recepcionan o revisan
-  // equipos y son de la sede de la clínica. Quien ya estaba asignado desde
-  // otra sede se sigue mostrando para poder quitarlo
+  // equipos y son de la sede de la clínica. El administrador no se asigna:
+  // pertenece a todas. Quien ya estaba asignado se sigue mostrando, para poder
+  // quitarlo
   const personal = datos.usuarios.filter(
     (u) =>
       (puede(u, PERMISOS.RECEPCIONAR) || puede(u, PERMISOS.REVISAR_EQUIPOS)) &&
-      (u.sede === clinica.sede || ids.includes(u.id)),
+      ((u.sede === clinica.sede && !perteneceATodas(u)) || ids.includes(u.id)),
   );
 
   const alternarPersona = (id) => {

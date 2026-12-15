@@ -1,4 +1,5 @@
 import { SIGLA_SEDE } from "../constantes.js";
+import { perteneceATodas } from "./sedes.js";
 
 // Nombre para mostrar: lleva la sigla de la sede para distinguir clínicas con
 // el mismo nombre en distintas sedes ("Clínica del PC 2026 · LA")
@@ -111,6 +112,14 @@ export const clinicaActivaDe = (datos, usuario) =>
   activaMasReciente(
     datos.clinicas.filter((c) => (c.personalIds ?? []).includes(usuario?.id)),
   );
+
+// Clínicas en las que puede recibir equipos: el administrador, en cualquiera
+// activa; el resto, solo en la que tiene asignada
+export function clinicasDeTrabajo(datos, usuario) {
+  if (perteneceATodas(usuario)) return datos.clinicas.filter(clinicaEsActiva);
+  const asignada = clinicaActivaDe(datos, usuario);
+  return asignada ? [asignada] : [];
+}
 
 // Otra clínica del mismo año donde la persona ya está asignada (null si no
 // hay). Las cerradas no cuentan: su personal puede pasar a otra

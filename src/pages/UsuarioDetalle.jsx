@@ -8,6 +8,7 @@ import {
   cambiarActivo,
   motivoBloqueoCambioRol,
 } from "../lib/usuarios.js";
+import { perteneceATodas } from "../lib/sedes.js";
 import ClaveUsuario from "../components/ClaveUsuario.jsx";
 import DatosUsuario from "../components/DatosUsuario.jsx";
 import CasillasPermisos from "../components/CasillasPermisos.jsx";
@@ -140,13 +141,19 @@ function EditarUsuario({ u }) {
           <Campo
             as="select"
             etiqueta="Sede"
-            value={u.sede ?? ""}
+            value={perteneceATodas(u) ? "" : (u.sede ?? "")}
+            disabled={perteneceATodas(u)}
+            ayuda={
+              perteneceATodas(u)
+                ? "El administrador pertenece a todas las clínicas."
+                : undefined
+            }
             onChange={(e) => {
               const sede = e.target.value;
               modificar((x) => ({ ...x, sede }));
             }}
           >
-            <OpcionesSede />
+            <OpcionesSede todas={perteneceATodas(u)} />
           </Campo>
 
           {rolPendiente && (

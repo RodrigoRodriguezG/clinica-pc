@@ -112,10 +112,27 @@ const migrarVariosServicios = (datos) => ({
   }),
 });
 
+// Antes el administrador partía con pocos permisos: recibe todos una sola vez.
+// La marca evita devolverle los que después se le quiten
+const migrarAdministrador = (datos) => {
+  if (datos.adminAccesoTotal) return datos;
+  const permisos = Object.values(PERMISOS);
+  return {
+    ...datos,
+    adminAccesoTotal: true,
+    roles: datos.roles.map((r) =>
+      r.id === ROLES.ADMIN ? { ...r, permisos: [...permisos] } : r,
+    ),
+    usuarios: datos.usuarios.map((u) =>
+      u.rol === ROLES.ADMIN ? { ...u, permisos: [...permisos] } : u,
+    ),
+  };
+};
+
 // Ajusta datos guardados con versiones anteriores: "En diagnóstico" ya no existe
 // y las fichas entregadas antes de la encuesta reciben su token
 const migrar = (datos) =>
-  migrarVariosServicios(migrarServicios(
+  migrarAdministrador(migrarVariosServicios(migrarServicios(
     migrarRoles({
       ...datos,
       retros: datos.retros ?? [],
@@ -142,7 +159,7 @@ const migrar = (datos) =>
           : ficha;
       }),
     }),
-  ));
+  )));
 
 // Lee los datos guardados; si no hay (o están dañados), usa los de ejemplo
 function cargarDatos() {

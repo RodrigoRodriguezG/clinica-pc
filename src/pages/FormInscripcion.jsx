@@ -1,16 +1,17 @@
 import { useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useApp } from "../store.jsx";
-import { SERVICIOS } from "../constantes.js";
+import { SEDES, SERVICIOS, SIGLA_SEDE } from "../constantes.js";
 import { validarRut, formatearRut, mismoRut } from "../lib/rut.js";
 import { normalizar, normalizarTelefono } from "../lib/texto.js";
 import Alerta from "../components/ui/Alerta.jsx";
 import Boton from "../components/ui/Boton.jsx";
 import Campo from "../components/ui/Campo.jsx";
+import EstadoVacio from "../components/ui/EstadoVacio.jsx";
 import Insignia from "../components/ui/Insignia.jsx";
 import Tarjeta from "../components/ui/Tarjeta.jsx";
 import MarcoPublico from "../components/MarcoPublico.jsx";
-import { siglaASede } from "../lib/sedes.js";
+import { perteneceATodas, siglaASede } from "../lib/sedes.js";
 import {
   IconoCheckCircle,
   IconoDocumento,
@@ -220,10 +221,34 @@ export default function FormInscripcion({ enPanel = false }) {
   const navegar = useNavigate();
   const { search } = useLocation();
   // Toda inscripción pertenece a una sede: en el panel es la de quien
-  // inscribe; desde el QR viene en el enlace (#/inscripcion?sede=LA)
-  const sede = enPanel
-    ? usuario?.sede || null
-    : siglaASede(new URLSearchParams(search).get("sede"));
+  // inscribe; desde el QR viene en el enlace (#/inscripcion?sede=LA). El
+  // administrador pertenece a todas: la elige, y también queda en la URL
+  const eligeSede = enPanel && perteneceATodas(usuario);
+  const sede =
+    enPanel && !eligeSede
+      ? usuario?.sede || null
+      : siglaASede(new URLSearchParams(search).get("sede"));
+  const selectorSede = eligeSede && (
+    <Campo
+      as="select"
+      etiqueta="Sede"
+      className="mb-5 sm:max-w-sm"
+      value={sede ?? ""}
+      onChange={(e) =>
+        navegar(`/inscripcion?sede=${SIGLA_SEDE[e.target.value]}`, {
+          replace: true,
+        })
+      }
+      ayuda="La inscripción queda en la sede elegida."
+    >
+      {!sede && <option value="">Elige una sede</option>}
+      {SEDES.map((s) => (
+        <option key={s} value={s}>
+          {s}
+        </option>
+      ))}
+    </Campo>
+  );
 
   const [form, setForm] = useState(FORMULARIO_VACIO);
   const [equipo, setEquipo] = useState(EQUIPO_VACIO);
@@ -412,6 +437,18 @@ export default function FormInscripcion({ enPanel = false }) {
     setInscrito(registrado);
   };
 
+  if (!sede && eligeSede)
+    return (
+      <MarcoInscripcion enPanel={enPanel}>
+        {selectorSede}
+        <EstadoVacio
+          icono={<IconoUsuarios className="h-6 w-6" />}
+          titulo="Elige una sede"
+          descripcion="Después podrás completar los datos del propietario y sus equipos."
+        />
+      </MarcoInscripcion>
+    );
+
   if (!sede)
     return (
       <MarcoInscripcion enPanel={enPanel}>
@@ -558,6 +595,7 @@ export default function FormInscripcion({ enPanel = false }) {
 
   return (
     <MarcoInscripcion enPanel={enPanel}>
+      {selectorSede}
       <Tarjeta className="overflow-hidden">
         <div className="border-b border-neutral-200 bg-white p-5 sm:p-7">
           <div className="flex items-start gap-3">

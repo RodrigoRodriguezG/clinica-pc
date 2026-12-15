@@ -36,6 +36,7 @@ const permisosBase = (id) => [
 // Datos de demostración. Es una función para que "restablecer" siempre
 // devuelva una copia limpia.
 export const crearDatosIniciales = () => ({
+  adminAccesoTotal: true, // sus permisos ya son todos (ver store.jsx)
   roles: copiarRolesBase(),
   usuarios: [
     {

@@ -2,6 +2,7 @@ import { useApp } from "../store.jsx";
 import { PERMISOS } from "../constantes.js";
 import { puede } from "../lib/permisos.js";
 import { fichasEnCursoDe } from "../lib/fichas.js";
+import { perteneceATodas } from "../lib/sedes.js";
 
 export default function SelectorTecnicos({
   clinica,
@@ -15,6 +16,7 @@ export default function SelectorTecnicos({
   const tecnicos = datos.usuarios.filter(
     (u) =>
       puede(u, PERMISOS.REVISAR_EQUIPOS) &&
+      !perteneceATodas(u) &&
       (clinica.personalIds ?? []).includes(u.id),
   );
   // Se muestra cuántas fichas tiene cada uno para repartir la carga

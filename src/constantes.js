@@ -111,12 +111,8 @@ export const ROLES_BASE = [
   {
     id: "admin",
     nombre: "Administrador de sistema",
-    permisos: [
-      "gestionarUsuarios",
-      "gestionarRoles",
-      "crearClinicas",
-      "verReportes",
-    ],
+    // Acceso a todo, también a los permisos que se agreguen más adelante
+    permisos: Object.values(PERMISOS),
   },
   {
     id: "encargado",

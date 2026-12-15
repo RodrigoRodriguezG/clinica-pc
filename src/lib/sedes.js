@@ -1,4 +1,4 @@
-import { PERMISOS, SIGLA_SEDE } from "../constantes.js";
+import { PERMISOS, ROLES, SIGLA_SEDE } from "../constantes.js";
 import { puede } from "./permisos.js";
 
 // Permisos con alcance por sede: [todas las sedes, solo la sede del usuario]
@@ -12,6 +12,11 @@ export const ALCANCES = {
   ],
   fichas: [PERMISOS.VER_TODAS_FICHAS, PERMISOS.VER_TODAS_FICHAS_SEDE],
 };
+
+// El administrador pertenece a todas las clínicas sin estar asignado a ninguna:
+// en Recepción, Inscribir y QR elige con cuál trabajar. Gestiona, pero no es
+// técnico: no se le asignan equipos
+export const perteneceATodas = (usuario) => usuario?.rol === ROLES.ADMIN;
 
 // "LA" -> "Sede Los Ángeles" (null si la sigla no existe)
 export const siglaASede = (sigla) =>

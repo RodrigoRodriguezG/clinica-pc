@@ -17,6 +17,7 @@ import {
   limpiarDatosUsuario,
   validarDatosUsuario,
 } from "../lib/usuarios.js";
+import { perteneceATodas } from "../lib/sedes.js";
 import { useParametrosUrl } from "../lib/useParametrosUrl.js";
 import ImportarUsuarios from "../components/ImportarUsuarios.jsx";
 import ConfirmarBaja from "../components/ConfirmarBaja.jsx";
@@ -64,6 +65,8 @@ const FILTROS_INICIALES = {
   orden: "",
 };
 
+const textoSede = (u) => (perteneceATodas(u) ? "Todas las sedes" : u.sede);
+
 const columnasUsuarios = (datos, yo) => [
   {
     id: "nombre",
@@ -83,7 +86,7 @@ const columnasUsuarios = (datos, yo) => [
         <DatoSecundario hasta="md">
           {nombreRol(datos, u.rol)}
         </DatoSecundario>
-        <DatoSecundario hasta="lg">{u.sede || "Sin sede"}</DatoSecundario>
+        <DatoSecundario hasta="lg">{textoSede(u) || "Sin sede"}</DatoSecundario>
       </>
     ),
   },
@@ -98,8 +101,9 @@ const columnasUsuarios = (datos, yo) => [
     id: "sede",
     titulo: "Sede",
     desde: "lg",
-    valor: (u) => u.sede,
-    celda: (u) => u.sede || <span className="text-slate-500">Sin sede</span>,
+    valor: textoSede,
+    celda: (u) =>
+      textoSede(u) || <span className="text-slate-500">Sin sede</span>,
   },
   {
     id: "permisos",
@@ -283,7 +287,7 @@ export default function Usuarios() {
       debeCambiarClave: true, // la eligió el administrador, no la persona
       rol: form.rol,
       permisos: permisosDeRol(datos, form.rol), // permisos iniciales según el rol
-      sede: form.sede,
+      sede: perteneceATodas(form) ? "" : form.sede,
       activo: true,
     };
     actualizar((d) => ({ ...d, usuarios: [...d.usuarios, nuevo] }));
@@ -415,11 +419,16 @@ export default function Usuarios() {
                 <Campo
                   as="select"
                   etiqueta="Sede"
-                  value={form.sede}
+                  value={perteneceATodas(form) ? "" : form.sede}
                   onChange={cambiar("sede")}
-                  ayuda="Con los permisos “de su sede” solo verá las clínicas de esta sede."
+                  disabled={perteneceATodas(form)}
+                  ayuda={
+                    perteneceATodas(form)
+                      ? "El administrador pertenece a todas las clínicas."
+                      : "Con los permisos “de su sede” solo verá las clínicas de esta sede."
+                  }
                 >
-                  <OpcionesSede />
+                  <OpcionesSede todas={perteneceATodas(form)} />
                 </Campo>
               </div>
             </Paso>

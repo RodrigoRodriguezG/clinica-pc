@@ -3,6 +3,7 @@ import { useApp } from "../store.jsx";
 import { SEDES, SIGLA_SEDE } from "../constantes.js";
 import { activaMasReciente } from "../lib/clinicas.js";
 import { formatearFecha } from "../lib/fechas.js";
+import { perteneceATodas } from "../lib/sedes.js";
 import { useCodigoQR } from "../lib/useCodigoQR.js";
 import Campo from "../components/ui/Campo.jsx";
 import CodigoQR from "../components/CodigoQR.jsx";
@@ -34,9 +35,11 @@ const esLocal = () =>
 
 export default function GenerarQR() {
   const { datos, usuario } = useApp();
-  // Quien tiene sede genera el QR de su sede; sin sede, la elige
+  // Quien tiene sede genera el QR de su sede; sin sede, la elige. El
+  // administrador siempre la elige
+  const eligeSede = perteneceATodas(usuario) || !usuario.sede;
   const [sedeElegida, setSedeElegida] = useState(SEDES[0]);
-  const sede = usuario.sede || sedeElegida;
+  const sede = eligeSede ? sedeElegida : usuario.sede;
   const sigla = SIGLA_SEDE[sede];
   const enlace = enlaceInscripcion(sigla);
   const { imagen, error: errorQR } = useCodigoQR(enlace);
@@ -71,14 +74,14 @@ export default function GenerarQR() {
         descripcion="Código para que los propietarios se inscriban desde su celular."
       />
 
-      {!usuario.sede && (
+      {eligeSede && (
         <Campo
           as="select"
           etiqueta="Sede del QR"
           className="sm:max-w-sm"
           value={sedeElegida}
           onChange={(e) => setSedeElegida(e.target.value)}
-          ayuda="Tu cuenta no tiene sede: elige para qué sede es el código."
+          ayuda="Elige para qué sede es el código."
         >
           {SEDES.map((s) => (
             <option key={s} value={s}>

@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../store.jsx";
-import { ESTADO_POR_REASIGNAR } from "../constantes.js";
+import { ESTADO_POR_REASIGNAR, SIGLA_SEDE } from "../constantes.js";
 import { limpiarRut, enmascararRut } from "../lib/rut.js";
 import { comunaYSector, normalizar, nombreCompleto } from "../lib/texto.js";
 import { estaAbierta, fichasDeEquipo } from "../lib/fichas.js";
-import { clinicaActivaDe, nombreClinica } from "../lib/clinicas.js";
-import { sedeDeClinica } from "../lib/sedes.js";
+import { clinicasDeTrabajo, nombreClinica } from "../lib/clinicas.js";
+import { perteneceATodas, sedeDeClinica } from "../lib/sedes.js";
+import { useParametrosUrl } from "../lib/useParametrosUrl.js";
 import {
   estaAusente,
   marcarAusente,
@@ -26,6 +27,7 @@ import Seccion from "../components/ui/Seccion.jsx";
 import BarraFiltros from "../components/ui/BarraFiltros.jsx";
 import Chips from "../components/ui/Chips.jsx";
 import {
+  IconoClinicas,
   IconoFlechaIzquierda,
   IconoInscripcion,
   IconoMonitor,
@@ -34,7 +36,21 @@ import {
 
 export default function Recepcion() {
   const { datos, actualizar, usuario } = useApp();
-  const clinica = clinicaActivaDe(datos, usuario);
+  // El administrador pertenece a todas: elige en cuál recibir. Si hay varias no
+  // se propone ninguna, para no recibir equipos en la clínica equivocada. El
+  // resto trabaja en la que tiene asignada
+  const eligeClinica = perteneceATodas(usuario);
+  const clinicas = clinicasDeTrabajo(datos, usuario);
+  const [{ clinicaId }, cambiarUrl] = useParametrosUrl({ clinicaId: "" });
+  const clinica =
+    clinicas.length === 1
+      ? clinicas[0]
+      : (clinicas.find((c) => c.id === clinicaId) ?? null);
+  // Inscribir parte con la sede de la clínica elegida
+  const enlaceInscribir =
+    eligeClinica && clinica
+      ? `/inscripcion?sede=${SIGLA_SEDE[clinica.sede]}`
+      : "/inscripcion";
   const abiertaAhora = (f) => estaAbierta(datos, f);
 
   const [busqueda, setBusqueda] = useState("");
@@ -79,6 +95,11 @@ export default function Recepcion() {
     setVerAnterior(null);
     setCreada(null);
     setConfirmar(null);
+  };
+
+  const elegirClinica = (id) => {
+    cambiarUrl({ clinicaId: id });
+    reiniciar();
   };
 
   // "No se presentó": se guarda por clínica y no borra nada
@@ -240,7 +261,7 @@ export default function Recepcion() {
         acciones={
           <Boton
             as={Link}
-            to="/inscripcion"
+            to={enlaceInscribir}
             variante="contorno"
             className="pl-4.5"
           >
@@ -250,7 +271,44 @@ export default function Recepcion() {
         }
       />
 
-      {!clinica && (
+      {eligeClinica && clinicas.length > 0 && (
+        <Campo
+          as="select"
+          etiqueta="Clínica"
+          className="sm:max-w-sm"
+          value={clinica?.id ?? ""}
+          onChange={(e) => elegirClinica(e.target.value)}
+          disabled={clinicas.length === 1}
+          ayuda={
+            clinicas.length === 1
+              ? "Es la única clínica activa."
+              : "Los equipos se reciben en la clínica elegida."
+          }
+        >
+          {!clinica && <option value="">Elige una clínica</option>}
+          {clinicas.map((c) => (
+            <option key={c.id} value={c.id}>
+              {nombreClinica(c)}
+            </option>
+          ))}
+        </Campo>
+      )}
+
+      {eligeClinica && !clinica && (
+        <EstadoVacio
+          icono={<IconoClinicas className="h-6 w-6" />}
+          titulo={
+            clinicas.length > 0 ? "Elige una clínica" : "No hay clínicas activas"
+          }
+          descripcion={
+            clinicas.length > 0
+              ? "Verás a los propietarios inscritos en su sede y podrás recibir sus equipos."
+              : "Crea o reabre una clínica para recibir equipos."
+          }
+        />
+      )}
+
+      {!clinica && !eligeClinica && (
         <Alerta
           variante="aviso"
           role="alert"
@@ -276,7 +334,7 @@ export default function Recepcion() {
         </Seccion>
       )}
 
-      {!propietario && (
+      {!propietario && (clinica || !eligeClinica) && (
         <Seccion titulo="Propietarios inscritos" contador={lista.length}>
           <BarraFiltros
             chips={
@@ -322,7 +380,7 @@ export default function Recepcion() {
               titulo={vacio.titulo}
               descripcion={vacio.descripcion}
               accion={
-                <Boton as={Link} to="/inscripcion" variante="secundario">
+                <Boton as={Link} to={enlaceInscribir} variante="secundario">
                   Inscribir a una persona presencialmente
                 </Boton>
               }
@@ -522,7 +580,7 @@ export default function Recepcion() {
                 titulo="Este propietario no tiene equipos inscritos"
                 descripcion="Puedes volver a la lista o inscribir un equipo nuevo para esta persona."
                 accion={
-                  <Boton as={Link} to="/inscripcion" variante="secundario">
+                  <Boton as={Link} to={enlaceInscribir} variante="secundario">
                     Inscribir equipo
                   </Boton>
                 }
