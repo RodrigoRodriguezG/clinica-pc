@@ -45,6 +45,53 @@ export const ETIQUETA_PERMISO = {
   generarQr: "Generar QR de inscripción",
 };
 
+// Categorías del menú lateral y de las casillas de permisos
+export const GRUPOS = {
+  CLINICAS: "Gestión de clínicas",
+  ATENCION: "Atención",
+  ANALISIS: "Análisis",
+  ADMINISTRACION: "Administración",
+};
+
+// Permisos por categoría, en el orden en que se muestran. Las casillas salen
+// de esta lista: un permiso nuevo debe agregarse aquí para poder asignarse.
+// Los pares todas las sedes / su sede van juntos y en posición impar para
+// compartir fila en dos columnas.
+export const GRUPOS_PERMISOS = [
+  {
+    grupo: GRUPOS.CLINICAS,
+    permisos: [
+      PERMISOS.CREAR_CLINICAS,
+      PERMISOS.CREAR_CLINICAS_SEDE,
+      PERMISOS.EDITAR_CHECKLISTS,
+      PERMISOS.EDITAR_CHECKLISTS_SEDE,
+    ],
+  },
+  {
+    grupo: GRUPOS.ATENCION,
+    permisos: [
+      PERMISOS.RECEPCIONAR,
+      PERMISOS.GENERAR_QR,
+      PERMISOS.VER_TODAS_FICHAS,
+      PERMISOS.VER_TODAS_FICHAS_SEDE,
+      PERMISOS.REVISAR_EQUIPOS,
+    ],
+  },
+  {
+    grupo: GRUPOS.ANALISIS,
+    permisos: [
+      PERMISOS.VER_REPORTES,
+      PERMISOS.VER_REPORTES_SEDE,
+      PERMISOS.VER_RETROALIMENTACION,
+      PERMISOS.VER_RETROALIMENTACION_SEDE,
+    ],
+  },
+  {
+    grupo: GRUPOS.ADMINISTRACION,
+    permisos: [PERMISOS.GESTIONAR_USUARIOS, PERMISOS.GESTIONAR_ROLES],
+  },
+];
+
 // Sedes de INACAP donde se realiza la Clínica del PC. Las clínicas y los
 // usuarios eligen de esta lista, así los nombres siempre coinciden.
 export const SEDES = ["Sede San Pedro de la Paz", "Sede Los Ángeles"];

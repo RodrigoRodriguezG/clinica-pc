@@ -10,7 +10,7 @@ import {
   useNavigate,
 } from "react-router-dom";
 import { AppProvider, useApp } from "./store.jsx";
-import { PERMISOS } from "./constantes.js";
+import { GRUPOS, PERMISOS } from "./constantes.js";
 import { nombreRol } from "./lib/roles.js";
 import { puede } from "./lib/permisos.js";
 import { ALCANCES } from "./lib/sedes.js";
@@ -57,7 +57,7 @@ import {
 // tiene al menos una de sus opciones; el orden define la vista de inicio.
 const MENU = [
   {
-    grupo: "Gestión de clínicas",
+    grupo: GRUPOS.CLINICAS,
     opciones: [
       {
         ruta: "/clinicas",
@@ -74,7 +74,7 @@ const MENU = [
     ],
   },
   {
-    grupo: "Atención",
+    grupo: GRUPOS.ATENCION,
     opciones: [
       {
         ruta: "/recepcion",
@@ -103,7 +103,7 @@ const MENU = [
     ],
   },
   {
-    grupo: "Análisis",
+    grupo: GRUPOS.ANALISIS,
     opciones: [
       {
         ruta: "/reportes",
@@ -120,7 +120,7 @@ const MENU = [
     ],
   },
   {
-    grupo: "Administración",
+    grupo: GRUPOS.ADMINISTRACION,
     opciones: [
       {
         ruta: "/usuarios",
