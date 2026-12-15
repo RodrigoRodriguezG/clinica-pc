@@ -1,89 +1,17 @@
-import { Fragment, createElement, useState } from "react";
+import { Fragment, useState } from "react";
 import { claveResultado } from "../lib/checklists.js";
+import BotonResultado from "./BotonResultado.jsx";
 import Boton from "./ui/Boton.jsx";
 import Campo from "./ui/Campo.jsx";
-import { cx } from "./ui/cx.js";
-import { IconoCheck, IconoXCircle } from "./ui/iconos.jsx";
-
-function IconoNoAplica({ className }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="9" />
-      <path d="M8 12h8" />
-    </svg>
-  );
-}
 
 // Una columna por resultado posible
 const RESULTADOS = [
-  {
-    clave: "ok",
-    texto: "Correcto",
-    Icono: IconoCheck,
-    activo: "border-exito bg-exito-tenue text-exito-fuerte",
-  },
-  {
-    clave: "falla",
-    texto: "Con falla",
-    Icono: IconoXCircle,
-    activo: "border-error bg-error-tenue text-error",
-  },
-  {
-    clave: "na",
-    texto: "No aplica",
-    Icono: IconoNoAplica,
-    activo: "border-slate-400 bg-slate-100 text-slate-700",
-  },
+  { clave: "ok", texto: "Correcto", tono: "exito" },
+  { clave: "falla", texto: "Con falla", tono: "error" },
+  { clave: "na", texto: "No aplica", tono: "neutral" },
 ];
 
 const COLUMNAS = RESULTADOS.length + 2; // ítem + resultados + observación
-
-// Botón que marca el resultado; en solo lectura, solo el ícono del elegido
-function Resultado({ item, resultado, editable, onMarcar }) {
-  const { clave, texto, Icono, activo } = resultado;
-  const seleccionado = claveResultado(item.ok) === clave;
-
-  if (!editable)
-    return (
-      seleccionado && (
-        <span
-          className={cx(
-            "inline-flex h-8 w-8 items-center justify-center rounded-control border align-middle",
-            activo,
-          )}
-        >
-          {createElement(Icono, { className: "h-4 w-4" })}
-          <span className="sr-only">{texto}</span>
-        </span>
-      )
-    );
-
-  return (
-    <button
-      type="button"
-      aria-pressed={seleccionado}
-      aria-label={`${texto}: ${item.texto}`}
-      title={texto}
-      onClick={() => onMarcar(item.itemId, clave)}
-      className={cx(
-        "inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-control border align-middle transition-colors duration-150",
-        seleccionado
-          ? activo
-          : "border-slate-200 bg-white text-slate-400 hover:border-slate-400 hover:text-slate-700",
-      )}
-    >
-      {createElement(Icono, { className: "h-4 w-4" })}
-    </button>
-  );
-}
 
 // Observación opcional de un ítem, con el enlace para escribirla
 function Observacion({ item, editable, onEditar }) {
@@ -196,11 +124,13 @@ export default function TablaChecklist({
                   </th>
                   {RESULTADOS.map((r) => (
                     <td key={r.clave} className="px-0.5 py-1 text-center @max-xl:nth-4:pr-2">
-                      <Resultado
-                        item={i}
-                        resultado={r}
+                      <BotonResultado
+                        texto={r.texto}
+                        fila={i.texto}
+                        tono={r.tono}
+                        seleccionado={claveResultado(i.ok) === r.clave}
                         editable={editable}
-                        onMarcar={onMarcar}
+                        onMarcar={() => onMarcar(i.itemId, r.clave)}
                       />
                     </td>
                   ))}

@@ -340,3 +340,13 @@ export function IconoEstrella(props) {
     </Icono>
   );
 }
+
+// Resultado que no corresponde o no se pudo comprobar
+export function IconoNoAplica(props) {
+  return (
+    <Icono {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8 12h8" />
+    </Icono>
+  );
+}

@@ -287,7 +287,6 @@ export default function DetalleFicha({ ficha, onRechazada }) {
     setPestana("checklist");
   };
 
-
   const guardarPrueba = (form) =>
     modificar((f) => registrarPruebaConjunta(f, usuario.id, form));
 
