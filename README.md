@@ -1,16 +1,57 @@
-# React + Vite
+# Sistema de Gestión de la Clínica del PC
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Prototipo para gestionar la atención de equipos en la Clínica del PC: inscripción por QR, recepción, revisión técnica, entrega y encuesta.
 
-Currently, two official plugins are available:
+## Cómo abrirlo
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Con Node 20.19 o superior (o 22.12 o superior):
 
-## React Compiler
+```bash
+npm install
+npm run dev
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Abre la dirección que muestra la terminal, en un navegador actualizado.
 
-## Expanding the ESLint configuration
+Para ingresar, despliega **Cuentas de demostración** en el inicio de sesión y elige una. **Restablecer datos demo**, en el menú lateral, vuelve todo al estado inicial.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Flujo de atención
+
+| Paso | Dónde | Quién |
+|---|---|---|
+| 1. Inscripción por QR | QR de inscripción → Abrir formulario | Propietario |
+| 2. Recepción con validación de RUT | Recepción → Seleccionar → Recibir | Servicio al cliente |
+| 3. Verificación previa | Ficha → Verificación inicial | Técnico |
+| 4. Checklist | Ficha → Checklist | Técnico |
+| 5. Observaciones | Ficha → Observaciones | Técnico |
+| 6. Verificación posterior | Ficha → Verificación final | Técnico |
+| 7. Contacto | Ficha cerrada → Contactos con el propietario | Técnico |
+| 8. Prueba conjunta | Ficha cerrada → Prueba conjunta | Técnico y propietario |
+| 9. Cierre con estado final | Marcar como entregado o como no retirado | Técnico |
+
+## Límites conocidos
+
+El prototipo no tiene back end: todo funciona en el navegador. Por eso:
+
+- Los datos quedan en el navegador donde se registran y no pasan a otros dispositivos. Lo inscrito desde un celular no llega al computador de recepción.
+- Las contraseñas se guardan sin cifrar, y quien abra las herramientas del navegador puede ver o alterar los datos y saltarse los permisos.
+- No hay una bitácora de auditoría a prueba de cambios ni límite de intentos de ingreso.
+- Los correos son simulados: no se envía ninguno. La aceptación de términos de quienes se inscriben presencialmente queda pendiente.
+
+En producción, estas funciones corresponden a un servidor con base de datos, contraseñas con hash y registro de auditoría.
+
+Además:
+
+- Las cuentas de demostración y el botón para restablecer los datos se quitan al pasar a producción.
+- El formulario público completa los datos personales de un RUT ya inscrito. Es un pedido del cliente y un riesgo aceptado: quien conozca un RUT puede ver y cambiar esos datos.
+
+## Desarrollo
+
+Hecho con React, Vite y Tailwind CSS.
+
+```bash
+npm run dev      # servidor de desarrollo
+npm run lint     # revisión del código
+npm run build    # genera el sitio en dist/
+npm run preview  # abre el sitio ya compilado
+```
