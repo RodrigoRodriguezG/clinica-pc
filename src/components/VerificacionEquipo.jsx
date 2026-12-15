@@ -57,7 +57,7 @@ export default function VerificacionEquipo({
     <section role="tabpanel" className="space-y-4">
       <div className="space-y-1">
         <h3 className="font-semibold text-slate-900">{titulo}</h3>
-        <p className="text-xs text-slate-600">{ayuda}</p>
+        {editable && <p className="text-xs text-slate-600">{ayuda}</p>}
         {registro}
       </div>
 
