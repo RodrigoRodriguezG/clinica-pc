@@ -161,9 +161,10 @@ const migrar = (datos) =>
           // trabajo la registran antes de seguir con el checklist
           verificacionInicial: f.verificacionInicial ?? null,
           verificacionFinal: f.verificacionFinal ?? null,
-          contactos: f.contactos ?? [],
           pruebaConjunta: f.pruebaConjunta ?? null,
         };
+        // Los intentos de contacto con el propietario ya no se registran
+        delete ficha.contactos;
         // La fecha de término no se guardaba: se toma la del último registro
         if (ESTADOS_CERRADOS.includes(ficha.estado) && !ficha.cerrada)
           ficha.cerrada = ficha.observaciones.at(-1)?.fecha ?? ficha.creada;

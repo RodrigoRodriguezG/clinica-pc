@@ -13,9 +13,7 @@ import {
 import { clinicaCerrada } from "./clinicas.js";
 import { puede } from "./permisos.js";
 import {
-  hayContacto,
   nuevaPruebaConjunta,
-  nuevoContacto,
   resumenPruebaConjunta,
 } from "./entrega.js";
 import { clinicaDeFicha, puedeClinica, tieneAlcance } from "./sedes.js";
@@ -95,9 +93,8 @@ export const puedeEntregarFicha = (usuario, ficha, clinica) =>
   ficha.tecnicosIds.includes(usuario.id) &&
   [ESTADO_LISTO, ESTADO_CIERRE_ANTICIPADO].includes(ficha.estado);
 
-// El propietario no vino a buscar su equipo: solo si antes se intentó avisarle
-export const puedeMarcarNoRetirada = (usuario, ficha, clinica) =>
-  puedeEntregarFicha(usuario, ficha, clinica) && hayContacto(ficha);
+// El propietario no vino a buscar su equipo: mismas condiciones que entregar
+export const puedeMarcarNoRetirada = puedeEntregarFicha;
 
 // Reabrir una ficha cerrada para corregir algo: mismas condiciones que entregar
 // (una vez entregado el equipo ya no se puede)
@@ -217,12 +214,6 @@ export const cerrarFicha = (ficha, tecnicoId) => ({
   ],
 });
 
-// Paso 7: cada intento de avisar al propietario, con medio y resultado
-export const registrarContacto = (ficha, tecnicoId, contacto) => ({
-  ...ficha,
-  contactos: [...ficha.contactos, nuevoContacto(tecnicoId, contacto)],
-});
-
 // Paso 8: el propietario prueba su equipo con el técnico antes de llevárselo
 export function registrarPruebaConjunta(ficha, tecnicoId, form) {
   const pruebaConjunta = nuevaPruebaConjunta(tecnicoId, form);
@@ -281,7 +272,6 @@ export const reabrirFicha = (ficha, tecnicoId, motivo) => ({
   ...ficha,
   verificacionFinal: null,
   pruebaConjunta: null,
-  contactos: ficha.contactos.map((c) => ({ ...c, anterior: true })),
   estado:
     ficha.trabajo && ficha.plantillaIds.length > 0
       ? ESTADO_EN_REPARACION

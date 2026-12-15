@@ -25,7 +25,6 @@ import {
   puedeVerificarInicial,
   registrarVerificacionInicial,
   registrarVerificacionFinal,
-  registrarContacto,
   registrarPruebaConjunta,
   checklistCompleto,
   puedeCerrarFicha,
@@ -41,11 +40,9 @@ import {
   servicioIniciado,
   textoServicios,
 } from "../lib/checklists.js";
-import { faltaParaEntregar } from "../lib/entrega.js";
 import { clinicaCerrada } from "../lib/clinicas.js";
 import { clinicaDeFicha, mismaSede } from "../lib/sedes.js";
 import AtencionAnterior from "./AtencionAnterior.jsx";
-import ContactosFicha from "./ContactosFicha.jsx";
 import EncuestaFicha from "./EncuestaFicha.jsx";
 import PruebaConjunta from "./PruebaConjunta.jsx";
 import TablaChecklist from "./TablaChecklist.jsx";
@@ -157,7 +154,6 @@ export default function DetalleFicha({ ficha, onRechazada }) {
 
   const revisados = ficha.checklist.filter((i) => i.ok !== null).length;
   const entregable = puedeEntregarFicha(usuario, ficha, clinica);
-  const pendienteEntrega = faltaParaEntregar(ficha);
   const trabajoCompleto = datosCompletos && checklistCompleto(ficha);
 
   // Busca atenciones anteriores con el mismo número de serie en otros equipos
@@ -291,8 +287,6 @@ export default function DetalleFicha({ ficha, onRechazada }) {
     setPestana("checklist");
   };
 
-  const agregarContacto = (contacto) =>
-    modificar((f) => registrarContacto(f, usuario.id, contacto));
 
   const guardarPrueba = (form) =>
     modificar((f) => registrarPruebaConjunta(f, usuario.id, form));
@@ -924,17 +918,6 @@ export default function DetalleFicha({ ficha, onRechazada }) {
         </section>
       )}
 
-      {/* Coordinar la entrega: al técnico se le piden los contactos; al resto
-          se le muestran los registrados */}
-      {(entregable || ficha.contactos.length > 0) && (
-        <ContactosFicha
-          contactos={ficha.contactos}
-          editable={entregable}
-          nombreUsuario={nombreUsuario}
-          onAgregar={agregarContacto}
-        />
-      )}
-
       {(entregable || ficha.pruebaConjunta) && (
         <PruebaConjunta
           ficha={ficha}
@@ -954,15 +937,15 @@ export default function DetalleFicha({ ficha, onRechazada }) {
             <div className="space-y-2">
               <Boton
                 onClick={pedirEntrega}
-                disabled={pendienteEntrega.length > 0}
+                disabled={!ficha.pruebaConjunta}
                 bloque
                 className="sm:w-auto"
               >
                 Marcar como entregado
               </Boton>
-              {pendienteEntrega.length > 0 && (
+              {!ficha.pruebaConjunta && (
                 <p className="text-xs text-slate-600">
-                  Antes de entregar falta {pendienteEntrega.join(" y ")}.
+                  Antes de entregar, guarda la prueba conjunta.
                 </p>
               )}
             </div>

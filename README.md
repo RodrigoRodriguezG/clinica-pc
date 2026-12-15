@@ -25,7 +25,7 @@ Para ingresar, despliega **Cuentas de demostración** en el inicio de sesión y 
 | 4. Checklist | Ficha → Checklist | Técnico |
 | 5. Observaciones | Ficha → Observaciones | Técnico |
 | 6. Verificación posterior | Ficha → Verificación final | Técnico |
-| 7. Contacto | Ficha cerrada → Contactos con el propietario | Técnico |
+| 7. Contacto | Teléfono en la ficha y aviso por correo (simulado) al cerrarla | Técnico |
 | 8. Prueba conjunta | Ficha cerrada → Prueba conjunta | Técnico y propietario |
 | 9. Cierre con estado final | Marcar como entregado o como no retirado | Técnico |
 

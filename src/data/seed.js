@@ -61,7 +61,6 @@ const completarFicha = (ficha) => {
   const f = {
     verificacionInicial: null,
     verificacionFinal: null,
-    contactos: [],
     pruebaConjunta: null,
     ...ficha,
   };
@@ -640,16 +639,6 @@ export const crearDatosIniciales = () => ({
       verificacionFinal: verificacion("2025-10-09T18:15:00.000Z", "u4", {
         teclado: ["falla", "El mouse USB no responde."],
       }),
-      contactos: [
-        {
-          id: "ct1",
-          fecha: "2025-10-09T18:45:00.000Z",
-          autorId: "u4",
-          medio: "telefono",
-          resultado: "contactado",
-          nota: "Viene durante la tarde.",
-        },
-      ],
       pruebaConjunta: {
         fecha: "2025-10-09T19:35:00.000Z",
         autorId: "u4",
@@ -813,16 +802,6 @@ export const crearDatosIniciales = () => ({
         "u5",
         noEnciende("Con daño por agua: no prende."),
       ),
-      contactos: [
-        {
-          id: "ct2",
-          fecha: "2026-12-02T16:10:00.000Z",
-          autorId: "u5",
-          medio: "telefono",
-          resultado: "no-contesta",
-          nota: "",
-        },
-      ],
       cerrada: null,
     },
     // Rechazada por su único técnico: espera en Recepción una nueva asignación
@@ -899,16 +878,6 @@ export const crearDatosIniciales = () => ({
       creada: "2026-12-02T13:35:00.000Z",
       verificacionInicial: verificacion("2026-12-02T13:50:00.000Z", "u4"),
       verificacionFinal: verificacion("2026-12-02T18:35:00.000Z", "u4"),
-      contactos: [
-        {
-          id: "ct3",
-          fecha: "2026-12-02T18:55:00.000Z",
-          autorId: "u4",
-          medio: "telefono",
-          resultado: "contactado",
-          nota: "Pasa a buscarlo a las 17:00.",
-        },
-      ],
       pruebaConjunta: {
         fecha: "2026-12-02T20:05:00.000Z",
         autorId: "u4",
