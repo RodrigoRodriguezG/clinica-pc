@@ -11,6 +11,7 @@ import {
 } from "../constantes.js";
 import { clinicaCerrada } from "./clinicas.js";
 import { puede } from "./permisos.js";
+import { nuevoContacto } from "./entrega.js";
 import { clinicaDeFicha, puedeClinica, tieneAlcance } from "./sedes.js";
 import { crearVerificacion, resumenVerificacion } from "./verificaciones.js";
 
@@ -203,6 +204,12 @@ export const cerrarFicha = (ficha, tecnicoId) => ({
   ],
 });
 
+// Paso 7: cada intento de avisar al propietario, con medio y resultado
+export const registrarContacto = (ficha, tecnicoId, contacto) => ({
+  ...ficha,
+  contactos: [...ficha.contactos, nuevoContacto(tecnicoId, contacto)],
+});
+
 // El propietario retiró su equipo: la atención termina. Se crea el token de
 // la encuesta de satisfacción, que el propietario responde por QR
 export const entregarFicha = (ficha, tecnicoId) => ({
@@ -232,6 +239,7 @@ export const cerrarAnticipadamente = (ficha, tecnicoId, motivo) => ({
 export const reabrirFicha = (ficha, tecnicoId, motivo) => ({
   ...ficha,
   verificacionFinal: null,
+  contactos: ficha.contactos.map((c) => ({ ...c, anterior: true })),
   estado:
     ficha.trabajo && ficha.plantillaIds.length > 0
       ? ESTADO_EN_REPARACION

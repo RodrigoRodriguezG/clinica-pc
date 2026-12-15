@@ -23,6 +23,7 @@ import {
   puedeVerificarInicial,
   registrarVerificacionInicial,
   registrarVerificacionFinal,
+  registrarContacto,
   checklistCompleto,
   puedeCerrarFicha,
 } from "../lib/fichas.js";
@@ -37,9 +38,11 @@ import {
   servicioIniciado,
   textoServicios,
 } from "../lib/checklists.js";
+import { faltaParaEntregar } from "../lib/entrega.js";
 import { clinicaCerrada } from "../lib/clinicas.js";
 import { clinicaDeFicha, mismaSede } from "../lib/sedes.js";
 import AtencionAnterior from "./AtencionAnterior.jsx";
+import ContactosFicha from "./ContactosFicha.jsx";
 import EncuestaFicha from "./EncuestaFicha.jsx";
 import TablaChecklist from "./TablaChecklist.jsx";
 import VerificacionEquipo from "./VerificacionEquipo.jsx";
@@ -143,6 +146,8 @@ export default function DetalleFicha({ ficha, onRechazada }) {
     secciones[0];
 
   const revisados = ficha.checklist.filter((i) => i.ok !== null).length;
+  const entregable = puedeEntregarFicha(usuario, ficha, clinica);
+  const pendienteEntrega = faltaParaEntregar(ficha);
   const trabajoCompleto = datosCompletos && checklistCompleto(ficha);
 
   // Busca atenciones anteriores con el mismo número de serie en otros equipos
@@ -275,6 +280,9 @@ export default function DetalleFicha({ ficha, onRechazada }) {
     setAviso("Verificación inicial guardada. Ya puedes ejecutar el checklist.");
     setPestana("checklist");
   };
+
+  const agregarContacto = (contacto) =>
+    modificar((f) => registrarContacto(f, usuario.id, contacto));
 
   const guardarFinal = (resultados) => {
     modificar((f) => registrarVerificacionFinal(f, usuario.id, resultados));
@@ -892,20 +900,39 @@ export default function DetalleFicha({ ficha, onRechazada }) {
         </section>
       )}
 
+      {/* Coordinar la entrega: al técnico se le piden los contactos; al resto
+          se le muestran los registrados */}
+      {(entregable || ficha.contactos.length > 0) && (
+        <ContactosFicha
+          contactos={ficha.contactos}
+          editable={entregable}
+          nombreUsuario={nombreUsuario}
+          onAgregar={agregarContacto}
+        />
+      )}
+
       {/* Entregar: el propietario retiró el equipo */}
-      {puedeEntregarFicha(usuario, ficha, clinica) && (
+      {entregable && (
         <section className="space-y-3 border-t border-slate-200 pt-4">
           <h3 className="font-semibold text-slate-900">
             ¿El propietario retiró su equipo?
           </h3>
           {!confirmarEntrega ? (
-            <Boton
-              onClick={pedirEntrega}
-              bloque
-              className="sm:w-auto"
-            >
-              Marcar como entregado
-            </Boton>
+            <div className="space-y-2">
+              <Boton
+                onClick={pedirEntrega}
+                disabled={pendienteEntrega.length > 0}
+                bloque
+                className="sm:w-auto"
+              >
+                Marcar como entregado
+              </Boton>
+              {pendienteEntrega.length > 0 && (
+                <p className="text-xs text-slate-600">
+                  Antes de entregar falta {pendienteEntrega.join(" y ")}.
+                </p>
+              )}
+            </div>
           ) : (
             <Alerta
               variante="aviso"
