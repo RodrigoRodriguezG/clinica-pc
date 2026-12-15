@@ -161,16 +161,18 @@ const migrar = (datos) =>
     }),
   )));
 
-// Lee los datos guardados; si no hay (o están dañados), usa los de ejemplo
-function cargarDatos() {
+// Convierte el texto guardado en datos (null si no hay o están dañados)
+function leerDatos(guardado) {
   try {
-    const guardado = localStorage.getItem(CLAVE_DATOS);
-    if (guardado) return migrar(JSON.parse(guardado));
+    return guardado ? migrar(JSON.parse(guardado)) : null;
   } catch {
-    // datos corruptos: se ignoran y se parte de cero
+    return null;
   }
-  return crearDatosIniciales();
 }
+
+// Lee los datos guardados; si no hay (o están dañados), usa los de ejemplo
+const cargarDatos = () =>
+  leerDatos(localStorage.getItem(CLAVE_DATOS)) ?? crearDatosIniciales();
 
 export function AppProvider({ children }) {
   const [datos, setDatos] = useState(cargarDatos);
@@ -182,6 +184,19 @@ export function AppProvider({ children }) {
   useEffect(() => {
     localStorage.setItem(CLAVE_DATOS, JSON.stringify(datos));
   }, [datos]);
+
+  // Otra pestaña guardó cambios (por ejemplo, la encuesta que respondió el
+  // propietario): se toman aquí. Si no, esta pestaña no los mostraría y al
+  // guardar los pisaría con su copia antigua
+  useEffect(() => {
+    const alGuardarOtra = (e) => {
+      if (e.key !== CLAVE_DATOS) return;
+      const nuevos = leerDatos(e.newValue);
+      if (nuevos) setDatos(nuevos);
+    };
+    window.addEventListener("storage", alGuardarOtra);
+    return () => window.removeEventListener("storage", alGuardarOtra);
+  }, []);
 
   // Usuario con sesión iniciada (null si no hay o fue dado de baja)
   const usuario =
