@@ -126,3 +126,98 @@
 .animar-overlay {
   animation: overlay-entrar 150ms ease-out;
 }
+
+/* Hoja del QR (HojaQR.jsx): solo existe al imprimir y reemplaza a la página.
+   Medidas de la hoja del QR de actas-inacap (A4) */
+.hoja-qr {
+  display: none;
+}
+
+@media print {
+  body:has(> .hoja-qr) {
+    background: #fff;
+  }
+
+  body:has(> .hoja-qr) > #root {
+    display: none;
+  }
+
+  .hoja-qr {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 210mm;
+    height: 297mm;
+    padding: 1.5cm 2cm 2.5cm;
+    overflow: hidden;
+    color: #000;
+    text-align: center;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .hoja-qr-cabecera {
+    flex: none;
+    padding-bottom: 8pt;
+    border-bottom: 1pt solid var(--color-inacap);
+  }
+
+  .hoja-qr-logo {
+    width: 5cm;
+    color: #000;
+  }
+
+  .hoja-qr-titulo {
+    flex: none;
+    margin: 1cm 0 0.6cm;
+    font-size: 22pt;
+    font-weight: 700;
+    line-height: 27pt;
+    overflow-wrap: anywhere;
+  }
+
+  /* 14 cm, o menos si los textos son largos: nunca pasa a otra hoja */
+  .hoja-qr-codigo {
+    flex: 0 1 14cm;
+    min-height: 0;
+  }
+
+  .hoja-qr-codigo img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .hoja-qr-instruccion {
+    flex: none;
+    margin-bottom: 0.8cm;
+    color: #64748b;
+    font-size: 12pt;
+    line-height: 16pt;
+  }
+
+  .hoja-qr-datos {
+    flex: none;
+    font-size: 13pt;
+    line-height: 18pt;
+  }
+
+  .hoja-qr-sitio {
+    position: absolute;
+    inset: auto 0 0.95cm;
+    color: #4a4a4c;
+    font-size: 9pt;
+    line-height: 1;
+  }
+
+  .hoja-qr-franja {
+    position: absolute;
+    inset: auto 0 0;
+    height: 0.45cm;
+    background: linear-gradient(
+      to right,
+      #4a4a4c 37.5%,
+      var(--color-inacap) 37.5%
+    );
+  }
+}

@@ -531,23 +531,24 @@ export default function FormInscripcion({ enPanel = false }) {
                 al cliente usará tu RUT para continuar.
               </p>
 
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Boton
-                  onClick={() => setInscrito(null)}
-                  bloque
-                  className="sm:w-auto"
-                >
-                  Inscribir a otra persona
-                </Boton>
-                {enPanel && (
+              {/* Desde el QR el propietario termina en el comprobante */}
+              {enPanel && (
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Boton
+                    onClick={() => setInscrito(null)}
+                    bloque
+                    className="sm:w-auto"
+                  >
+                    Inscribir a otra persona
+                  </Boton>
                   <Boton
                     variante="secundario"
                     onClick={() => navegar("/recepcion")}
                   >
                     Ir a recepción
                   </Boton>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           </Tarjeta>
         </div>

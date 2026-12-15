@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { useApp } from "../store.jsx";
 import { SEDES, SIGLA_SEDE } from "../constantes.js";
+import { activaMasReciente } from "../lib/clinicas.js";
+import { formatearFecha } from "../lib/fechas.js";
 import { useCodigoQR } from "../lib/useCodigoQR.js";
 import Campo from "../components/ui/Campo.jsx";
 import CodigoQR from "../components/CodigoQR.jsx";
+import HojaQR from "../components/HojaQR.jsx";
 import Alerta from "../components/ui/Alerta.jsx";
 import Boton from "../components/ui/Boton.jsx";
 import Encabezado from "../components/ui/Encabezado.jsx";
@@ -11,7 +14,7 @@ import Tarjeta from "../components/ui/Tarjeta.jsx";
 import {
   IconoCheck,
   IconoCopiar,
-  IconoDescargar,
+  IconoImprimir,
   IconoInscripcion,
 } from "../components/ui/iconos.jsx";
 
@@ -20,17 +23,27 @@ import {
 const enlaceInscripcion = (sigla) =>
   `${window.location.origin}${window.location.pathname}#/inscripcion?sede=${sigla}`;
 
+// ["2026-12-01", "2026-12-02"] -> "01-12-2026 y 02-12-2026"
+const listarDias = (dias) =>
+  new Intl.ListFormat("es", { type: "conjunction" }).format(
+    [...dias].sort().map(formatearFecha),
+  );
+
 const esLocal = () =>
   ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
 
 export default function GenerarQR() {
-  const { usuario } = useApp();
+  const { datos, usuario } = useApp();
   // Quien tiene sede genera el QR de su sede; sin sede, la elige
   const [sedeElegida, setSedeElegida] = useState(SEDES[0]);
   const sede = usuario.sede || sedeElegida;
   const sigla = SIGLA_SEDE[sede];
   const enlace = enlaceInscripcion(sigla);
   const { imagen, error: errorQR } = useCodigoQR(enlace);
+  // La hoja impresa anuncia la clínica activa de la sede, si hay
+  const clinica = activaMasReciente(
+    datos.clinicas.filter((c) => c.sede === sede),
+  );
   const [errorCopia, setErrorCopia] = useState("");
   const error = errorQR || errorCopia;
   const [copiado, setCopiado] = useState(false);
@@ -107,14 +120,9 @@ export default function GenerarQR() {
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            <Boton
-              as="a"
-              href={imagen || undefined}
-              download={`qr-inscripcion-${sigla}.png`}
-              disabled={!imagen}
-            >
-              <IconoDescargar className="h-4 w-4" />
-              Descargar PNG
+            <Boton onClick={() => window.print()} disabled={!imagen}>
+              <IconoImprimir className="h-4 w-4" />
+              Imprimir QR
             </Boton>
             <Boton variante="contorno" onClick={copiar}>
               {copiado ? (
@@ -137,12 +145,19 @@ export default function GenerarQR() {
           </div>
 
           <p className="text-sm leading-relaxed text-neutral-600">
-            Puedes imprimir el PNG o enviarlo por correo o redes sociales. Las
-            inscripciones hechas desde el QR quedan con origen{" "}
-            <strong>QR</strong>.
+            Imprime la hoja y pégala en un lugar visible, o comparte el enlace
+            por correo o redes sociales. Las inscripciones hechas desde el QR
+            quedan con origen <strong>QR</strong>.
           </p>
         </div>
       </Tarjeta>
+
+      <HojaQR
+        imagen={imagen}
+        titulo={clinica?.nombre ?? "Clínica del PC"}
+        instruccion="Escanea el código para inscribir tu equipo"
+        datos={clinica ? [listarDias(clinica.dias), sede] : [sede]}
+      />
     </div>
   );
 }
