@@ -210,6 +210,7 @@ function Iniciales({ nombre, oscuro = true }) {
 function Navegacion({ grupos, usuario, onNavegar }) {
   const { datos, salir, restablecer } = useApp();
   const navigate = useNavigate();
+  const [confirmarDemo, setConfirmarDemo] = useState(false);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -284,14 +285,45 @@ function Navegacion({ grupos, usuario, onNavegar }) {
         </NavLink>
 
         <div className="space-y-1">
-          <button
-            type="button"
-            onClick={restablecer}
-            className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-2 text-left text-xs font-medium text-neutral-400 transition-colors duration-150 hover:bg-white/10 hover:text-white"
-          >
-            <IconoRestablecer className="h-4 w-4 shrink-0" />
-            Restablecer datos demo
-          </button>
+          {confirmarDemo ? (
+            <div
+              role="alert"
+              className="space-y-3 rounded-control bg-white/10 p-3 text-xs text-neutral-200"
+            >
+              <p>
+                ¿Restablecer los datos demo? Se borrará todo lo registrado y no
+                se puede deshacer.
+              </p>
+              <div className="flex gap-2">
+                <Boton
+                  variante="peligro"
+                  tamano="sm"
+                  onClick={() => {
+                    restablecer();
+                    setConfirmarDemo(false);
+                  }}
+                >
+                  Sí, borrar
+                </Boton>
+                <Boton
+                  variante="secundario"
+                  tamano="sm"
+                  onClick={() => setConfirmarDemo(false)}
+                >
+                  Cancelar
+                </Boton>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmarDemo(true)}
+              className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-2 text-left text-xs font-medium text-neutral-400 transition-colors duration-150 hover:bg-white/10 hover:text-white"
+            >
+              <IconoRestablecer className="h-4 w-4 shrink-0" />
+              Restablecer datos demo
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
