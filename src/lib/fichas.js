@@ -6,12 +6,14 @@ import {
   ESTADO_EN_REPARACION,
   ESTADO_ENTREGADO,
   ESTADO_LISTO,
+  ESTADO_NO_RETIRADO,
   ESTADO_POR_REASIGNAR,
   PERMISOS,
 } from "../constantes.js";
 import { clinicaCerrada } from "./clinicas.js";
 import { puede } from "./permisos.js";
 import {
+  hayContacto,
   nuevaPruebaConjunta,
   nuevoContacto,
   resumenPruebaConjunta,
@@ -92,6 +94,10 @@ export const puedeEntregarFicha = (usuario, ficha, clinica) =>
   puede(usuario, PERMISOS.REVISAR_EQUIPOS) &&
   ficha.tecnicosIds.includes(usuario.id) &&
   [ESTADO_LISTO, ESTADO_CIERRE_ANTICIPADO].includes(ficha.estado);
+
+// El propietario no vino a buscar su equipo: solo si antes se intentó avisarle
+export const puedeMarcarNoRetirada = (usuario, ficha, clinica) =>
+  puedeEntregarFicha(usuario, ficha, clinica) && hayContacto(ficha);
 
 // Reabrir una ficha cerrada para corregir algo: mismas condiciones que entregar
 // (una vez entregado el equipo ya no se puede)
@@ -232,10 +238,25 @@ export function registrarPruebaConjunta(ficha, tecnicoId, form) {
 export const entregarFicha = (ficha, tecnicoId) => ({
   ...ficha,
   estado: ESTADO_ENTREGADO,
+  cerrada: new Date().toISOString(),
   tokenEncuesta: ficha.tokenEncuesta ?? crypto.randomUUID(),
   observaciones: [
     ...ficha.observaciones,
     nuevaObservacion(tecnicoId, "Equipo entregado al propietario."),
+  ],
+});
+
+// El propietario nunca retiró su equipo: la atención termina sin entrega
+export const marcarNoRetirada = (ficha, tecnicoId, motivo) => ({
+  ...ficha,
+  estado: ESTADO_NO_RETIRADO,
+  cerrada: new Date().toISOString(),
+  observaciones: [
+    ...ficha.observaciones,
+    nuevaObservacion(
+      tecnicoId,
+      `El propietario no retiró el equipo. Motivo: ${motivo}`,
+    ),
   ],
 });
 

@@ -151,6 +151,7 @@ export const ESTADO_POR_REASIGNAR = "Por reasignar";
 export const ESTADO_EN_REPARACION = "En reparación";
 export const ESTADO_LISTO = "Listo";
 export const ESTADO_ENTREGADO = "Entregado"; // desde Listo o Cierre anticipado
+export const ESTADO_NO_RETIRADO = "No retirado"; // ídem, si el dueño nunca vino
 
 export const ESTADOS_FICHA = [
   "Recibido",
@@ -221,7 +222,7 @@ export const plantillasBaseDe = (clinicaId) =>
   }));
 
 // Una ficha en estos estados ya terminó su atención
-export const ESTADOS_CERRADOS = ["Entregado", "No retirado"];
+export const ESTADOS_CERRADOS = [ESTADO_ENTREGADO, ESTADO_NO_RETIRADO];
 
 // El estado avanza solo: "Recibido" al crear la ficha, "En reparación" al guardar
 // los datos técnicos y "Listo" cuando el técnico cierra la ficha. Desde "Listo" o

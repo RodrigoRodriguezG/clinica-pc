@@ -17,6 +17,8 @@ import {
   cerrarFicha,
   entregarFicha,
   puedeEntregarFicha,
+  puedeMarcarNoRetirada,
+  marcarNoRetirada,
   puedeReabrirFicha,
   reabrirFicha,
   iniciarReparacion,
@@ -68,6 +70,12 @@ const TEXTOS_MOTIVO = {
       "El cierre anticipado deja de trabajar en el equipo. La ficha queda en solo lectura hasta que se avise al propietario y se entregue.",
     ejemplo: "Ej. El equipo no tiene reparación; la placa está dañada.",
     boton: "Confirmar cierre anticipado",
+  },
+  noRetirado: {
+    descripcion:
+      "Úsalo si el propietario no vino a buscar su equipo después de avisarle. La atención termina y no se puede deshacer; el equipo queda en custodia de la jefatura de la clínica.",
+    ejemplo: "Ej. Se le llamó tres veces y no vino dentro del plazo.",
+    boton: "Confirmar no retirado",
   },
   reabrir: {
     descripcion:
@@ -374,6 +382,7 @@ export default function DetalleFicha({ ficha, onRechazada }) {
       rechazar: rechazarFicha,
       cerrar: cerrarAnticipadamente,
       reabrir: reabrirFicha,
+      noRetirado: marcarNoRetirada,
     }[accion];
     modificar((f) => aplicar(f, usuario.id, motivo));
     setAccion(null);
@@ -464,6 +473,16 @@ export default function DetalleFicha({ ficha, onRechazada }) {
                   : "Sin asignar"}
               </dd>
             </div>
+            {ficha.cerrada && (
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Término de la atención
+                </dt>
+                <dd className="mt-0.5 text-slate-800">
+                  {new Date(ficha.cerrada).toLocaleString("es-CL")}
+                </dd>
+              </div>
+            )}
           </dl>
 
           <div className="shrink-0 space-y-1.5">
@@ -970,6 +989,31 @@ export default function DetalleFicha({ ficha, onRechazada }) {
               La ficha quedará en estado Entregado y la atención terminará. Ya
               no podrás ver el contacto del propietario.
             </Alerta>
+          )}
+        </section>
+      )}
+
+      {/* No retirado: el propietario nunca vino */}
+      {puedeMarcarNoRetirada(usuario, ficha, clinica) && (
+        <section className="space-y-3 border-t border-slate-200 pt-4">
+          <h3 className="font-semibold text-slate-900">
+            ¿El propietario no vino a buscarlo?
+          </h3>
+          {accion !== "noRetirado" ? (
+            <Boton
+              variante="secundario"
+              onClick={() => abrirAccion("noRetirado")}
+              bloque
+              className="sm:w-auto"
+            >
+              Marcar como no retirado
+            </Boton>
+          ) : (
+            <FormularioMotivo
+              {...TEXTOS_MOTIVO.noRetirado}
+              onConfirmar={confirmarAccion}
+              onCancelar={() => setAccion(null)}
+            />
           )}
         </section>
       )}

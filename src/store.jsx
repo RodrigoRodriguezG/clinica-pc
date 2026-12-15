@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { crearDatosIniciales } from "./data/seed.js";
 import {
+  ESTADOS_CERRADOS,
   PERMISOS,
   ROLES,
   IDS_PLANTILLAS_SERVICIO,
@@ -163,6 +164,9 @@ const migrar = (datos) =>
           contactos: f.contactos ?? [],
           pruebaConjunta: f.pruebaConjunta ?? null,
         };
+        // La fecha de término no se guardaba: se toma la del último registro
+        if (ESTADOS_CERRADOS.includes(ficha.estado) && !ficha.cerrada)
+          ficha.cerrada = ficha.observaciones.at(-1)?.fecha ?? ficha.creada;
         return ficha.estado === "Entregado" && !ficha.tokenEncuesta
           ? { ...ficha, tokenEncuesta: crypto.randomUUID() }
           : ficha;
