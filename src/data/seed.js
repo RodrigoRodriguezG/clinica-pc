@@ -4,6 +4,13 @@ import {
   copiarRolesBase,
   plantillasBaseDe,
 } from "../constantes.js";
+import { resumenPruebaConjunta } from "../lib/entrega.js";
+import { TEXTO_EN_REPARACION, TEXTO_RUT_VERIFICADO } from "../lib/fichas.js";
+import {
+  FUNCIONA,
+  PRUEBAS,
+  resumenVerificacion,
+} from "../lib/verificaciones.js";
 
 const PLANTILLA = Object.fromEntries(PLANTILLAS_SERVICIO.map((p) => [p.id, p]));
 
@@ -28,6 +35,72 @@ const serviciosDe = (clinicaId, servicios) => ({
 const TEXTO_CIERRE =
   "Ficha cerrada. Se envió un correo al propietario para que retire su equipo.";
 const TEXTO_ENTREGA = "Equipo entregado al propietario.";
+
+// Verificación de ejemplo: todo funciona, salvo lo indicado en `otros`
+// ({ red: ["falla", "No detecta el WiFi."] })
+const verificacion = (fecha, autorId, otros = {}) => ({
+  fecha,
+  autorId,
+  resultados: Object.fromEntries(
+    PRUEBAS.map(({ id }) => {
+      const [valor, nota = ""] = otros[id] ?? [FUNCIONA];
+      return [id, { valor, nota }];
+    }),
+  ),
+});
+
+// Equipo que no enciende: nada más se puede probar
+const noEnciende = (nota) => ({
+  ...Object.fromEntries(PRUEBAS.map(({ id }) => [id, ["sin-probar"]])),
+  enciende: ["falla", nota],
+});
+
+// Completa una ficha de ejemplo con lo que no tiene y con las observaciones que
+// la app escribe sola en cada paso, en orden de fecha
+const completarFicha = (ficha) => {
+  const f = {
+    verificacionInicial: null,
+    verificacionFinal: null,
+    contactos: [],
+    pruebaConjunta: null,
+    ...ficha,
+  };
+  const primerTecnico = f.tecnicosIds[0];
+  const masTarde = (minutos) =>
+    new Date(Date.parse(f.creada) + minutos * 60_000).toISOString();
+  const automaticas = [
+    [f.creada, f.recepcionistaId, TEXTO_RUT_VERIFICADO],
+    f.trabajo && [masTarde(5), primerTecnico, TEXTO_EN_REPARACION],
+    f.verificacionInicial && [
+      f.verificacionInicial.fecha,
+      f.verificacionInicial.autorId,
+      resumenVerificacion("Verificación inicial", f.verificacionInicial),
+    ],
+    f.verificacionFinal && [
+      f.verificacionFinal.fecha,
+      f.verificacionFinal.autorId,
+      resumenVerificacion("Verificación final", f.verificacionFinal),
+    ],
+    f.pruebaConjunta && [
+      f.pruebaConjunta.fecha,
+      f.pruebaConjunta.autorId,
+      resumenPruebaConjunta(f.pruebaConjunta),
+    ],
+  ]
+    .filter(Boolean)
+    .map(([fecha, autorId, texto], n) => ({
+      id: `${f.id}-auto${n}`,
+      fecha,
+      autorId,
+      texto,
+    }));
+  return {
+    ...f,
+    observaciones: [...f.observaciones, ...automaticas].sort((a, b) =>
+      a.fecha.localeCompare(b.fecha),
+    ),
+  };
+};
 
 const permisosBase = (id) => [
   ...ROLES_BASE.find((r) => r.id === id).permisos,
@@ -559,7 +632,31 @@ export const crearDatosIniciales = () => ({
         },
       ],
       creada: "2025-10-09T13:15:00.000Z",
-      cerrada: null,
+      verificacionInicial: verificacion(
+        "2025-10-09T13:30:00.000Z",
+        "u4",
+        noEnciende("No responde al botón de encendido."),
+      ),
+      verificacionFinal: verificacion("2025-10-09T18:15:00.000Z", "u4", {
+        teclado: ["falla", "El mouse USB no responde."],
+      }),
+      contactos: [
+        {
+          id: "ct1",
+          fecha: "2025-10-09T18:45:00.000Z",
+          autorId: "u4",
+          medio: "telefono",
+          resultado: "contactado",
+          nota: "Viene durante la tarde.",
+        },
+      ],
+      pruebaConjunta: {
+        fecha: "2025-10-09T19:35:00.000Z",
+        autorId: "u4",
+        resultado: "conforme",
+        comentario: "",
+      },
+      cerrada: "2025-10-09T19:40:00.000Z",
       tokenEncuesta: "7f3c2a9e-4b1d-4e8a-9c55-2d6f0b8e1a47",
     },
     // En reparación, con el checklist recién empezado
@@ -579,6 +676,7 @@ export const crearDatosIniciales = () => ({
       observaciones: [],
       anotaciones: [],
       creada: "2026-12-01T12:35:00.000Z",
+      verificacionInicial: verificacion("2026-12-01T12:50:00.000Z", "u4"),
       cerrada: null,
     },
     // En reparación, con una falla anotada en un ítem
@@ -609,6 +707,9 @@ export const crearDatosIniciales = () => ({
       ],
       anotaciones: [],
       creada: "2026-12-01T13:10:00.000Z",
+      verificacionInicial: verificacion("2026-12-01T13:30:00.000Z", "u4", {
+        pantalla: ["falla", "Queda en negro después de prender."],
+      }),
       cerrada: null,
     },
     // Lista para la entrega, con dos servicios y una pareja de técnicos
@@ -644,6 +745,8 @@ export const crearDatosIniciales = () => ({
         },
       ],
       creada: "2026-12-01T13:20:00.000Z",
+      verificacionInicial: verificacion("2026-12-01T13:40:00.000Z", "u4"),
+      verificacionFinal: verificacion("2026-12-01T19:00:00.000Z", "u5"),
       cerrada: null,
     },
     // Recibida. El propietario eligió "Otro": el técnico elige los checklists
@@ -705,6 +808,21 @@ export const crearDatosIniciales = () => ({
         },
       ],
       creada: "2026-12-02T12:50:00.000Z",
+      verificacionInicial: verificacion(
+        "2026-12-02T13:10:00.000Z",
+        "u5",
+        noEnciende("Con daño por agua: no prende."),
+      ),
+      contactos: [
+        {
+          id: "ct2",
+          fecha: "2026-12-02T16:10:00.000Z",
+          autorId: "u5",
+          medio: "telefono",
+          resultado: "no-contesta",
+          nota: "",
+        },
+      ],
       cerrada: null,
     },
     // Rechazada por su único técnico: espera en Recepción una nueva asignación
@@ -779,7 +897,25 @@ export const crearDatosIniciales = () => ({
         },
       ],
       creada: "2026-12-02T13:35:00.000Z",
-      cerrada: null,
+      verificacionInicial: verificacion("2026-12-02T13:50:00.000Z", "u4"),
+      verificacionFinal: verificacion("2026-12-02T18:35:00.000Z", "u4"),
+      contactos: [
+        {
+          id: "ct3",
+          fecha: "2026-12-02T18:55:00.000Z",
+          autorId: "u4",
+          medio: "telefono",
+          resultado: "contactado",
+          nota: "Pasa a buscarlo a las 17:00.",
+        },
+      ],
+      pruebaConjunta: {
+        fecha: "2026-12-02T20:05:00.000Z",
+        autorId: "u4",
+        resultado: "conforme",
+        comentario: "",
+      },
+      cerrada: "2026-12-02T20:10:00.000Z",
       tokenEncuesta: "c41b8e02-93d7-4f6a-8a1e-5b7d20f9c364",
     },
     // Sede Los Ángeles: en reparación
@@ -799,6 +935,7 @@ export const crearDatosIniciales = () => ({
       observaciones: [],
       anotaciones: [],
       creada: "2026-12-03T12:35:00.000Z",
+      verificacionInicial: verificacion("2026-12-03T12:50:00.000Z", "u8"),
       cerrada: null,
     },
     // Sede Los Ángeles: recibida con el servicio que eligió la propietaria
@@ -820,7 +957,7 @@ export const crearDatosIniciales = () => ({
       creada: "2026-12-03T12:45:00.000Z",
       cerrada: null,
     },
-  ],
+  ].map(completarFicha),
   // Respuestas a la encuesta de satisfacción (constancia de recepción)
   retros: [
     {
