@@ -2,11 +2,13 @@ import { useId } from "react";
 import { cx } from "./cx.js";
 
 // Bloque de página con un título claro, un contador opcional y su contenido.
+// centrada: título y acciones a la misma altura, para secciones de una línea
 export default function Seccion({
   titulo,
   descripcion,
   contador,
   acciones,
+  centrada = false,
   className = "",
   children,
 }) {
@@ -14,7 +16,12 @@ export default function Seccion({
 
   return (
     <section aria-labelledby={id} className={cx("space-y-3", className)}>
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+      <div
+        className={cx(
+          "flex flex-wrap justify-between gap-x-4 gap-y-2",
+          centrada ? "items-center" : "items-end",
+        )}
+      >
         <div className="min-w-0 space-y-0.5">
           <h2
             id={id}

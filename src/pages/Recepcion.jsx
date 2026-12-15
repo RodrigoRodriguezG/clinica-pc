@@ -57,6 +57,7 @@ export default function Recepcion() {
   // 'por-recibir', 'recibidos' o 'todos'
   const [filtro, setFiltro] = useState("por-recibir");
   const [verAusentes, setVerAusentes] = useState(false);
+  const [verPorReasignar, setVerPorReasignar] = useState(false);
   const [propietarioId, setPropietarioId] = useState(null);
   const [equipoElegido, setEquipoElegido] = useState(null);
   const [verAnterior, setVerAnterior] = useState(null);
@@ -322,15 +323,27 @@ export default function Recepcion() {
       {!propietario && porReasignar.length > 0 && (
         <Seccion
           titulo="Fichas por reasignar"
-          descripcion="Fichas que un técnico rechazó y necesitan otra pareja."
           contador={porReasignar.length}
-          className="rounded-tarjeta border border-amber-200 bg-aviso-tenue/60 p-4 sm:p-5"
+          centrada
+          className="rounded-xl border border-amber-200 bg-aviso-tenue/60 px-4 py-2"
+          acciones={
+            <Boton
+              variante="secundario"
+              tamano="sm"
+              aria-expanded={verPorReasignar}
+              onClick={() => setVerPorReasignar(!verPorReasignar)}
+            >
+              {verPorReasignar ? "Ocultar" : "Ver fichas"}
+            </Boton>
+          }
         >
-          <ul className="space-y-3">
-            {porReasignar.map((f) => (
-              <ReasignarFicha key={f.id} ficha={f} clinica={clinica} />
-            ))}
-          </ul>
+          {verPorReasignar && (
+            <ul className="mb-2 divide-y divide-slate-100 rounded-control border border-slate-200 bg-white">
+              {porReasignar.map((f) => (
+                <ReasignarFicha key={f.id} ficha={f} clinica={clinica} />
+              ))}
+            </ul>
+          )}
         </Seccion>
       )}
 

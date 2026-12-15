@@ -3,10 +3,9 @@ import { useApp } from "../store.jsx";
 import { reasignarFicha } from "../lib/fichas.js";
 import Alerta from "./ui/Alerta.jsx";
 import Boton from "./ui/Boton.jsx";
-import Insignia from "./ui/Insignia.jsx";
-import Tarjeta from "./ui/Tarjeta.jsx";
 import SelectorTecnicos from "./SelectorTecnicos.jsx";
 
+// Fila de la lista de fichas por reasignar; el selector se abre debajo
 export default function ReasignarFicha({ ficha, clinica }) {
   const { datos, actualizar, usuario } = useApp();
   const [abierto, setAbierto] = useState(false);
@@ -35,19 +34,20 @@ export default function ReasignarFicha({ ficha, clinica }) {
   };
 
   return (
-    <Tarjeta as="li" className="space-y-3 p-4 sm:p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="font-semibold text-slate-900">
-              {ficha.numero} · {equipo?.numeroEquipo} · {equipo?.tipo}
-            </p>
-            <Insignia estado={ficha.estado} />
-          </div>
-          {motivo && <p className="text-sm text-slate-600">{motivo}</p>}
+    <li className="space-y-3 px-4 py-2.5">
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0 text-sm wrap-anywhere">
+          <p className="font-semibold text-slate-900">
+            {ficha.numero} · {equipo?.numeroEquipo} · {equipo?.tipo}
+          </p>
+          {motivo && <p className="text-slate-600">{motivo}</p>}
         </div>
         <Boton
-          variante={abierto ? "secundario" : "primario"}
+          variante="secundario"
+          tamano="sm"
+          className="shrink-0"
+          aria-expanded={abierto}
+          aria-label={`${abierto ? "Cancelar" : "Reasignar"} ${ficha.numero}`}
           onClick={() => setAbierto(!abierto)}
         >
           {abierto ? "Cancelar" : "Reasignar"}
@@ -70,6 +70,6 @@ export default function ReasignarFicha({ ficha, clinica }) {
           <Boton onClick={confirmar}>Reasignar ficha</Boton>
         </div>
       )}
-    </Tarjeta>
+    </li>
   );
 }
