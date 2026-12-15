@@ -13,6 +13,9 @@ import { plantillasBaseFaltantes } from "./lib/checklists.js";
 const CLAVE_DATOS = "clinica-pc-datos";
 const CLAVE_SESION = "clinica-pc-sesion";
 
+// Minutos sin usar el sistema tras los que se cierra la sesión
+const MINUTOS_INACTIVIDAD = 15;
+
 const AppContext = createContext(null);
 
 // Hook para usar el almacén desde cualquier pantalla: const { datos } = useApp()
@@ -202,6 +205,39 @@ export function AppProvider({ children }) {
   const usuario =
     datos.usuarios.find((u) => u.id === sesionId && u.activo) ?? null;
 
+  // Cierra la sesión tras un rato sin actividad (un equipo de recepción queda a
+  // la vista del público). Se compara la hora en vez de usar un solo temporizador
+  // para que también cuente el tiempo con el computador suspendido
+  const [sesionExpirada, setSesionExpirada] = useState(false);
+  const conSesion = Boolean(usuario);
+  useEffect(() => {
+    if (!conSesion) return undefined;
+    let ultima = Date.now();
+    const revisar = () => {
+      if (Date.now() - ultima < MINUTOS_INACTIVIDAD * 60_000) return false;
+      sessionStorage.removeItem(CLAVE_SESION);
+      setSesionId(null);
+      setSesionExpirada(true);
+      return true;
+    };
+    // Se revisa antes de anotar la actividad: el primer clic al volver después
+    // del plazo no debe revivir la sesión
+    const alUsar = () => {
+      if (!revisar()) ultima = Date.now();
+    };
+    const eventos = ["pointerdown", "keydown", "wheel", "touchmove"];
+    eventos.forEach((e) =>
+      window.addEventListener(e, alUsar, { capture: true, passive: true }),
+    );
+    const intervalo = setInterval(revisar, 10_000);
+    return () => {
+      eventos.forEach((e) =>
+        window.removeEventListener(e, alUsar, { capture: true }),
+      );
+      clearInterval(intervalo);
+    };
+  }, [conSesion]);
+
   // Recibe una función que toma los datos actuales y devuelve los nuevos
   const actualizar = (fn) => setDatos(fn);
 
@@ -217,6 +253,7 @@ export function AppProvider({ children }) {
       return "Tu cuenta está desactivada. Contacta al administrador.";
     sessionStorage.setItem(CLAVE_SESION, u.id);
     setSesionId(u.id);
+    setSesionExpirada(false);
     return null;
   };
 
@@ -232,6 +269,7 @@ export function AppProvider({ children }) {
         actualizar,
         restablecer,
         usuario,
+        sesionExpirada,
         ingresar,
         salir,
       }}

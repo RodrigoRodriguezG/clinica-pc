@@ -20,7 +20,7 @@ const CLAVES_DEMO = new Map(
 );
 
 export default function Login() {
-  const { ingresar, datos } = useApp();
+  const { ingresar, datos, sesionExpirada } = useApp();
   const [correo, setCorreo] = useState("");
   const [clave, setClave] = useState("");
   const [error, setError] = useState("");
@@ -113,6 +113,12 @@ export default function Login() {
                     autoComplete="current-password"
                     placeholder="Tu contraseña"
                   />
+
+                  {sesionExpirada && !error && (
+                    <Alerta variante="aviso" role="status">
+                      Tu sesión se cerró por inactividad. Ingresa de nuevo.
+                    </Alerta>
+                  )}
 
                   {error && (
                     <Alerta variante="error" role="alert">
