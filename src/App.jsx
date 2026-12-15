@@ -27,6 +27,7 @@ import RolDetalle from "./pages/RolDetalle.jsx";
 import ClinicaDetalle from "./pages/ClinicaDetalle.jsx";
 import GenerarQR from "./pages/GenerarQR.jsx";
 import Roles from "./pages/Roles.jsx";
+import CambioClaveObligatorio from "./pages/CambioClaveObligatorio.jsx";
 import MiCuenta from "./pages/MiCuenta.jsx";
 import Reportes from "./pages/Reportes.jsx";
 import Retroalimentacion from "./pages/Retroalimentacion.jsx";
@@ -376,6 +377,8 @@ function Panel() {
   };
 
   if (!usuario) return <Login />;
+  // Con una contraseña puesta por otra persona no se entra a ninguna sección
+  if (usuario.debeCambiarClave) return <CambioClaveObligatorio />;
 
   return (
     <div className="min-h-screen bg-slate-50">

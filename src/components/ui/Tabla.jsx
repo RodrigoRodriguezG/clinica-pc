@@ -83,6 +83,8 @@ function Cabecera({ columna, orden, onOrdenar }) {
 // acciones(fila, state): botones de la fila, en lugar de la flecha. En angosto
 // no caben: vuelve la flecha y las acciones se hacen en la página de detalle.
 // "state" se pasa a los enlaces al detalle, para que sepa volver
+// seleccion: agrega casillas a la izquierda. { ids (Set), onAlternar(fila),
+// puede(fila), etiqueta(fila) }
 //
 // Bordes: el contorno y la cabecera (slate-200) pesan más que las líneas entre
 // filas (slate-100). Es estructura, por eso lleva borde y no sombra.
@@ -95,6 +97,7 @@ export default function Tabla({
   onOrdenar,
   enlaceFila,
   acciones,
+  seleccion,
   claseFila,
 }) {
   const navegar = useNavigate();
@@ -116,6 +119,11 @@ export default function Tabla({
         <caption className="sr-only">{titulo}</caption>
         <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
           <tr>
+            {seleccion && (
+              <th scope="col" className="w-11 p-0">
+                <span className="sr-only">Seleccionar</span>
+              </th>
+            )}
             {columnas.map((c) => (
               <Cabecera
                 key={c.id}
@@ -151,8 +159,25 @@ export default function Tabla({
                 enlaceFila &&
                   "group cursor-pointer outline-inacap transition-colors duration-150 hover:bg-slate-50 has-[th_a:focus-visible]:outline-2 has-[th_a:focus-visible]:-outline-offset-2",
                 claseFila?.(fila),
+                seleccion?.ids.has(claveFila(fila)) &&
+                  "bg-inacap-tenue/50 hover:bg-inacap-tenue",
               )}
             >
+              {seleccion && (
+                <td data-acciones className="w-11 cursor-default p-0">
+                  {seleccion.puede(fila) && (
+                    <label className="flex min-h-11 w-11 cursor-pointer items-center justify-end">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 cursor-pointer"
+                        checked={seleccion.ids.has(claveFila(fila))}
+                        onChange={() => seleccion.onAlternar(fila)}
+                        aria-label={seleccion.etiqueta(fila)}
+                      />
+                    </label>
+                  )}
+                </td>
+              )}
               {columnas.map((c) => {
                 const clases = cx(
                   "px-4 py-3 wrap-anywhere",

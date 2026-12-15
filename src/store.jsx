@@ -118,6 +118,8 @@ const migrar = (datos) =>
     migrarRoles({
       ...datos,
       retros: datos.retros ?? [],
+      // El RUT de los usuarios llegó después: lo completa quien los administra
+      usuarios: datos.usuarios.map((u) => ({ ...u, rut: u.rut ?? "" })),
       fichas: datos.fichas.map((f) => {
         // Las anotaciones para el propietario llegaron después
         const ficha = {

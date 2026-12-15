@@ -2,10 +2,21 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../store.jsx";
 import { ETIQUETA_PERMISO, ROLES, SEDES } from "../constantes.js";
+import {
+  anioDeClinica,
+  nombreClinica,
+  participantesDe,
+} from "../lib/clinicas.js";
 import { ordenarFilas } from "../lib/orden.js";
 import { nombreRol, permisosDeRol } from "../lib/roles.js";
+import { formatearRut, limpiarRut } from "../lib/rut.js";
 import { normalizar } from "../lib/texto.js";
-import { alternarActivo } from "../lib/usuarios.js";
+import {
+  LARGO_MINIMO_CLAVE,
+  cambiarActivo,
+  limpiarDatosUsuario,
+  validarDatosUsuario,
+} from "../lib/usuarios.js";
 import { useParametrosUrl } from "../lib/useParametrosUrl.js";
 import ImportarUsuarios from "../components/ImportarUsuarios.jsx";
 import ConfirmarBaja from "../components/ConfirmarBaja.jsx";
@@ -33,6 +44,7 @@ import {
 
 const FORMULARIO_VACIO = {
   nombre: "",
+  rut: "",
   correo: "",
   clave: "",
   rol: ROLES.TECNICO,
@@ -45,7 +57,9 @@ const TOTAL_PERMISOS = Object.keys(ETIQUETA_PERMISO).length;
 const FILTROS_INICIALES = {
   texto: "",
   rol: "",
-  estado: "",
+  clinicaId: "",
+  anio: "",
+  estado: "activos",
   limite: String(POR_PAGINA),
   orden: "",
 };
@@ -63,6 +77,9 @@ const columnasUsuarios = (datos, yo) => [
           <span className="font-normal text-slate-500"> (tú)</span>
         )}
         <DatoSecundario>{u.correo}</DatoSecundario>
+        <DatoSecundario>
+          {u.rut ? `RUT ${u.rut}` : "Sin RUT"}
+        </DatoSecundario>
         <DatoSecundario hasta="md">
           {nombreRol(datos, u.rol)}
         </DatoSecundario>
@@ -109,31 +126,64 @@ export default function Usuarios() {
   const [form, setForm] = useState(FORMULARIO_VACIO);
   const [error, setError] = useState("");
   const [filtros, cambiarUrl] = useParametrosUrl(FILTROS_INICIALES);
-  const [idBaja, setIdBaja] = useState(null); // baja por confirmar
-  const usuarioBaja = datos.usuarios.find((u) => u.id === idBaja);
+  // Ids marcados con las casillas
+  const [marcados, setMarcados] = useState(() => new Set());
+  const [idsBaja, setIdsBaja] = useState([]); // bajas por confirmar
+  const [aviso, setAviso] = useState("");
   // Solo visual: panel desplegado ("crear", "importar" o ninguno)
   const [panel, setPanel] = useState(null);
 
-  // Al cambiar un filtro se vuelve a la primera página
+  // Al cambiar un filtro se vuelve a la primera página y se borra la selección,
+  // para no actuar sobre personas que ya no están en la lista
   const filtrar = (cambios) => {
     cambiarUrl({ ...cambios, limite: FILTROS_INICIALES.limite });
-    setIdBaja(null); // la fila podría dejar de verse
+    setMarcados(new Set());
+    setIdsBaja([]);
+    setAviso("");
   };
 
   const opcionesRol = [...datos.roles].sort((a, b) =>
     a.nombre.localeCompare(b.nombre),
   );
 
+  const anios = [...new Set(datos.clinicas.map(anioDeClinica))]
+    .filter(Boolean)
+    .sort((a, b) => b - a);
+  const esDelAnio = (c, anio) => !anio || String(anioDeClinica(c)) === anio;
+  const clinicasDelAnio = datos.clinicas.filter((c) =>
+    esDelAnio(c, filtros.anio),
+  );
+  const cambiarAnio = (anio) => {
+    const clinica = datos.clinicas.find((c) => c.id === filtros.clinicaId);
+    filtrar({
+      anio,
+      // La clínica elegida se quita si no es de ese año
+      clinicaId: clinica && esDelAnio(clinica, anio) ? clinica.id : "",
+    });
+  };
+  // Quienes trabajaron en la clínica o el año elegidos (null = sin filtro)
+  const participantes =
+    filtros.clinicaId || filtros.anio
+      ? new Set(
+          clinicasDelAnio
+            .filter((c) => !filtros.clinicaId || c.id === filtros.clinicaId)
+            .flatMap((c) => participantesDe(datos, c)),
+        )
+      : null;
+
   const busqueda = normalizar(filtros.texto.trim());
+  const busquedaRut = limpiarRut(filtros.texto);
   const usuariosFiltrados = datos.usuarios
     .filter((u) => {
       if (filtros.rol && u.rol !== filtros.rol) return false;
+      if (participantes && !participantes.has(u.id)) return false;
       if (filtros.estado === "activos" && !u.activo) return false;
       if (filtros.estado === "inactivos" && u.activo) return false;
       if (!busqueda) return true;
       return (
         normalizar(u.nombre).includes(busqueda) ||
-        normalizar(u.correo).includes(busqueda)
+        normalizar(u.correo).includes(busqueda) ||
+        (busquedaRut.length >= 3 && limpiarRut(u.rut).includes(busquedaRut))
       );
     })
     // La cuenta con sesión iniciada va primero; el resto, por nombre
@@ -152,10 +202,61 @@ export default function Usuarios() {
     filtros.orden,
   ).slice(0, limite);
   const hayFiltros = Boolean(
-    filtros.texto.trim() || filtros.rol || filtros.estado,
+    filtros.texto.trim() ||
+    filtros.rol ||
+    filtros.clinicaId ||
+    filtros.anio ||
+    filtros.estado !== FILTROS_INICIALES.estado,
   );
 
-  const limpiarFiltros = () => filtrar({ texto: "", rol: "", estado: "" });
+  const limpiarFiltros = () =>
+    filtrar({
+      texto: "",
+      rol: "",
+      clinicaId: "",
+      anio: "",
+      estado: FILTROS_INICIALES.estado,
+    });
+
+  // --- Selección: todos los que cumplen los filtros, aunque no se muestren aún.
+  // Solo cuentan los marcados que siguen en la lista; la cuenta propia no
+  const seleccionables = usuariosFiltrados.filter((u) => u.id !== yo.id);
+  const seleccionados = seleccionables.filter((u) => marcados.has(u.id));
+  const activosMarcados = seleccionados.filter((u) => u.activo);
+  const inactivosMarcados = seleccionados.filter((u) => !u.activo);
+  const usuariosBaja = seleccionables.filter((u) => idsBaja.includes(u.id));
+
+  const marcar = (ids) => {
+    setMarcados(new Set(ids));
+    setIdsBaja([]); // la confirmación abierta ya no correspondería
+    setAviso("");
+  };
+  const alternarMarca = (u) =>
+    marcar(
+      marcados.has(u.id)
+        ? [...marcados].filter((id) => id !== u.id)
+        : [...marcados, u.id],
+    );
+
+  const pedirBaja = (usuarios) => {
+    setIdsBaja(usuarios.map((u) => u.id));
+    setAviso("");
+  };
+
+  // Aplica la baja o la reactivación e informa, porque con el filtro de estado
+  // esas filas dejan de verse
+  const aplicarActivo = (usuarios, activo) => {
+    const ids = usuarios.map((u) => u.id);
+    actualizar((d) => cambiarActivo(d, ids, activo));
+    marcar([...marcados].filter((id) => !ids.includes(id)));
+    const quienes =
+      usuarios.length === 1
+        ? usuarios[0].nombre
+        : `${usuarios.length} usuarios`;
+    setAviso(
+      activo ? `Se reactivó a ${quienes}.` : `Se dio de baja a ${quienes}.`,
+    );
+  };
 
   // Actualiza un solo campo del formulario sin perder los demás
   const cambiar = (campo) => (e) =>
@@ -163,23 +264,23 @@ export default function Usuarios() {
 
   const crear = (e) => {
     e.preventDefault();
-    const correo = form.correo.trim().toLowerCase();
-
+    const motivo = validarDatosUsuario(datos, form);
+    if (motivo) return setError(motivo);
     if (!datos.roles.some((r) => r.id === form.rol))
       return setError("Elige un rol válido.");
     if (form.sede && !SEDES.includes(form.sede))
       return setError("Elige una sede válida.");
-    if (form.clave.length < 8)
-      return setError("La contraseña debe tener al menos 8 caracteres.");
-    if (datos.usuarios.some((u) => u.correo === correo))
-      return setError("Ese correo ya está registrado.");
+    if (form.clave.length < LARGO_MINIMO_CLAVE)
+      return setError(
+        `La contraseña debe tener al menos ${LARGO_MINIMO_CLAVE} caracteres.`,
+      );
 
     setError("");
     const nuevo = {
       id: crypto.randomUUID(),
-      nombre: form.nombre.trim(),
-      correo,
+      ...limpiarDatosUsuario(form),
       clave: form.clave,
+      debeCambiarClave: true, // la eligió el administrador, no la persona
       rol: form.rol,
       permisos: permisosDeRol(datos, form.rol), // permisos iniciales según el rol
       sede: form.sede,
@@ -236,7 +337,7 @@ export default function Usuarios() {
       {panel === "crear" && (
         <PanelCreacion
           titulo="Nuevo usuario"
-          descripcion="La persona podrá ingresar con este correo y la contraseña inicial."
+          descripcion="La persona podrá ingresar con este correo y la contraseña inicial, que deberá cambiar al entrar."
           icono={<IconoInscripcion className="h-5 w-5" />}
           onCerrar={cerrarPanel}
         >
@@ -244,7 +345,7 @@ export default function Usuarios() {
             <Paso
               numero={1}
               titulo="Datos de la persona"
-              ayuda="Nombre y correo institucional."
+              ayuda="Nombre, RUT y correo institucional."
             >
               <div className="grid gap-4 sm:grid-cols-2">
                 <Campo
@@ -253,7 +354,22 @@ export default function Usuarios() {
                   value={form.nombre}
                   onChange={cambiar("nombre")}
                   required
-                  autoComplete="name"
+                  autoComplete="off"
+                />
+                <Campo
+                  etiqueta="RUT"
+                  placeholder="12.345.678-5"
+                  value={form.rut}
+                  onChange={cambiar("rut")}
+                  onBlur={() =>
+                    setForm((prev) => ({
+                      ...prev,
+                      rut: formatearRut(prev.rut),
+                    }))
+                  }
+                  required
+                  autoComplete="off"
+                  autoCapitalize="characters"
                 />
                 <Campo
                   etiqueta="Correo"
@@ -337,9 +453,9 @@ export default function Usuarios() {
               valor={filtros.estado}
               onChange={(estado) => filtrar({ estado })}
               opciones={[
-                { valor: "", texto: "Todos" },
                 { valor: "activos", texto: "Activos" },
                 { valor: "inactivos", texto: "Inactivos" },
+                { valor: "", texto: "Todos" },
               ]}
             />
           }
@@ -348,7 +464,7 @@ export default function Usuarios() {
             etiqueta="Buscar usuario"
             etiquetaOculta
             type="search"
-            placeholder="Nombre o correo"
+            placeholder="Nombre, RUT o correo"
             value={filtros.texto}
             onChange={(e) => filtrar({ texto: e.target.value })}
             autoComplete="off"
@@ -367,7 +483,41 @@ export default function Usuarios() {
               </option>
             ))}
           </Campo>
+          <Campo
+            as="select"
+            etiqueta="Clínica"
+            etiquetaOculta
+            value={filtros.clinicaId}
+            onChange={(e) => filtrar({ clinicaId: e.target.value })}
+          >
+            <option value="">Todas las clínicas</option>
+            {clinicasDelAnio.map((c) => (
+              <option key={c.id} value={c.id}>
+                {nombreClinica(c)}
+              </option>
+            ))}
+          </Campo>
+          <Campo
+            as="select"
+            etiqueta="Año"
+            etiquetaOculta
+            value={filtros.anio}
+            onChange={(e) => cambiarAnio(e.target.value)}
+          >
+            <option value="">Todos los años</option>
+            {anios.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </Campo>
         </BarraFiltros>
+
+        {aviso && (
+          <Alerta variante="exito" role="status">
+            {aviso}
+          </Alerta>
+        )}
 
         {usuariosFiltrados.length === 0 ? (
           <EstadoVacio
@@ -388,15 +538,61 @@ export default function Usuarios() {
           />
         ) : (
           <div className="space-y-3">
-            {usuarioBaja && (
+            {seleccionables.length > 0 && (
+              <div
+                role="group"
+                aria-label="Acciones sobre la selección"
+                className="flex min-h-11 flex-wrap items-center gap-2"
+              >
+                {seleccionados.length < seleccionables.length && (
+                  <Boton
+                    variante="secundario"
+                    tamano="sm"
+                    onClick={() => marcar(seleccionables.map((u) => u.id))}
+                  >
+                    Seleccionar todos ({seleccionables.length})
+                  </Boton>
+                )}
+                {seleccionados.length > 0 && (
+                  <>
+                    {activosMarcados.length > 0 && (
+                      <Boton
+                        variante="contorno"
+                        tamano="sm"
+                        onClick={() => pedirBaja(activosMarcados)}
+                      >
+                        Dar de baja ({activosMarcados.length})
+                      </Boton>
+                    )}
+                    {inactivosMarcados.length > 0 && (
+                      <Boton
+                        variante="secundario"
+                        tamano="sm"
+                        onClick={() => aplicarActivo(inactivosMarcados, true)}
+                      >
+                        Reactivar ({inactivosMarcados.length})
+                      </Boton>
+                    )}
+                    <Boton variante="enlace" onClick={() => marcar([])}>
+                      Quitar selección
+                    </Boton>
+                  </>
+                )}
+                <span
+                  aria-live="polite"
+                  className="text-sm tabular-nums text-slate-600"
+                >
+                  {seleccionados.length > 0 &&
+                    `${seleccionados.length} ${seleccionados.length === 1 ? "seleccionado" : "seleccionados"}`}
+                </span>
+              </div>
+            )}
+            {usuariosBaja.length > 0 && (
               <ConfirmarBaja
-                key={usuarioBaja.id}
-                usuario={usuarioBaja}
-                onConfirmar={() => {
-                  actualizar((d) => alternarActivo(d, usuarioBaja.id));
-                  setIdBaja(null);
-                }}
-                onCancelar={() => setIdBaja(null)}
+                key={idsBaja.join()}
+                usuarios={usuariosBaja}
+                onConfirmar={() => aplicarActivo(usuariosBaja, false)}
+                onCancelar={() => setIdsBaja([])}
               />
             )}
             <Tabla
@@ -406,6 +602,12 @@ export default function Usuarios() {
               orden={filtros.orden}
               onOrdenar={(orden) => cambiarUrl({ orden })}
               enlaceFila={(u) => `/usuarios/${u.id}`}
+              seleccion={{
+                ids: marcados,
+                onAlternar: alternarMarca,
+                puede: (u) => u.id !== yo.id,
+                etiqueta: (u) => `Seleccionar a ${u.nombre}`,
+              }}
               claseFila={(u) =>
                 !u.activo && "bg-slate-50 not-hover:[&_th]:text-slate-600"
               }
@@ -426,9 +628,7 @@ export default function Usuarios() {
                       variante={u.activo ? "contorno" : "secundario"}
                       tamano="sm"
                       onClick={() =>
-                        u.activo
-                          ? setIdBaja(u.id)
-                          : actualizar((d) => alternarActivo(d, u.id))
+                        u.activo ? pedirBaja([u]) : aplicarActivo([u], true)
                       }
                       aria-label={`${u.activo ? "Dar de baja" : "Reactivar"} a ${u.nombre}`}
                       // Mismo ancho en ambos estados: "Editar" no se corre

@@ -4,10 +4,12 @@ import { useApp } from "../store.jsx";
 import { ETIQUETA_PERMISO, PERMISOS_FIJOS_ADMIN } from "../constantes.js";
 import { alternarPermiso, nombreRol } from "../lib/roles.js";
 import {
-  alternarActivo,
   aplicarRol,
+  cambiarActivo,
   motivoBloqueoCambioRol,
 } from "../lib/usuarios.js";
+import ClaveUsuario from "../components/ClaveUsuario.jsx";
+import DatosUsuario from "../components/DatosUsuario.jsx";
 import CasillasPermisos from "../components/CasillasPermisos.jsx";
 import ConfirmarBaja from "../components/ConfirmarBaja.jsx";
 import OpcionesSede from "../components/OpcionesSede.jsx";
@@ -68,7 +70,7 @@ function EditarUsuario({ u }) {
     }));
 
   const alternar = () => {
-    actualizar((d) => alternarActivo(d, u.id));
+    actualizar((d) => cambiarActivo(d, [u.id], !u.activo));
     setConfirmarBaja(false);
   };
 
@@ -106,12 +108,14 @@ function EditarUsuario({ u }) {
         />
         {confirmarBaja && (
           <ConfirmarBaja
-            usuario={u}
+            usuarios={[u]}
             onConfirmar={alternar}
             onCancelar={() => setConfirmarBaja(false)}
           />
         )}
       </div>
+
+      <DatosUsuario u={u} modificar={modificar} />
 
       <Seccion titulo="Rol y sede">
         <Tarjeta className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
@@ -172,6 +176,8 @@ function EditarUsuario({ u }) {
           )}
         </Tarjeta>
       </Seccion>
+
+      <ClaveUsuario u={u} esYo={esYo} modificar={modificar} />
 
       <Seccion
         titulo="Permisos"

@@ -36,6 +36,7 @@ export const crearDatosIniciales = () => ({
     {
       id: "u1",
       nombre: "Pablo Pesce",
+      rut: "14.582.316-1",
       correo: "pablo@pesce.cl",
       clave: "Demo1234",
       rol: "admin",
@@ -46,6 +47,7 @@ export const crearDatosIniciales = () => ({
     {
       id: "u2",
       nombre: "Prof. German Mardones",
+      rut: "13.947.205-5",
       correo: "german@mardones.cl",
       clave: "Patito123",
       rol: "encargado",
@@ -56,6 +58,7 @@ export const crearDatosIniciales = () => ({
     {
       id: "u3",
       nombre: "Sebastian Neira",
+      rut: "20.418.637-5",
       correo: "sebastian@neira.cl",
       clave: "Demo1234",
       rol: "recepcionista",
@@ -66,6 +69,7 @@ export const crearDatosIniciales = () => ({
     {
       id: "u4",
       nombre: "Rodrigo Rodriguez",
+      rut: "19.876.054-4",
       correo: "rodrigo@rodriguez.cl",
       clave: "Demo1234",
       rol: "tecnico",
@@ -76,6 +80,7 @@ export const crearDatosIniciales = () => ({
     {
       id: "u5",
       nombre: "Cristian Millaqueo",
+      rut: "20.731.948-1",
       correo: "cristian@millaqueo.cl",
       clave: "Demo1234",
       rol: "tecnico",
@@ -87,6 +92,7 @@ export const crearDatosIniciales = () => ({
     {
       id: "u6",
       nombre: "Nilson Guerra",
+      rut: "15.203.874-7",
       correo: "nilson@guerra.cl",
       clave: "Demo1234",
       rol: "encargado",
@@ -97,6 +103,7 @@ export const crearDatosIniciales = () => ({
     {
       id: "u7",
       nombre: "Martín Riffo",
+      rut: "19.342.760-K",
       correo: "martin@riffo.cl",
       clave: "Demo1234",
       rol: "recepcionista",
@@ -107,6 +114,7 @@ export const crearDatosIniciales = () => ({
     {
       id: "u8",
       nombre: "Felipe Ruiz",
+      rut: "20.954.183-1",
       correo: "felipe@ruiz.cl",
       clave: "Demo1234",
       rol: "tecnico",

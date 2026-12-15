@@ -16,7 +16,8 @@ import Paso from "./ui/Paso.jsx";
 import PanelCreacion, { PieAcciones } from "./ui/PanelCreacion.jsx";
 import { IconoDocumento } from "./ui/iconos.jsx";
 
-// Importación masiva de técnicos desde un Excel con columnas Nombre y Correo
+// Importación masiva de técnicos desde un Excel con columnas Nombre, RUT,
+// Correo y Sede
 export default function ImportarUsuarios({ onCerrar }) {
   const { datos, actualizar } = useApp();
   const inputArchivo = useRef(null);
@@ -69,8 +70,9 @@ export default function ImportarUsuarios({ onCerrar }) {
     if (!puedeCrear) return;
     // Se vuelve a comprobar contra los datos actuales antes de crear
     const sinRepetir = (usuarios, lista) => {
-      const existentes = new Set(usuarios.map((u) => u.correo));
-      return lista.filter((f) => !existentes.has(f.correo));
+      const correos = new Set(usuarios.map((u) => u.correo));
+      const ruts = new Set(usuarios.map((u) => u.rut));
+      return lista.filter((f) => !correos.has(f.correo) && !ruts.has(f.rut));
     };
     const nuevos = sinRepetir(datos.usuarios, validas).map((f) =>
       crearTecnico(f, clave, permisosDeRol(datos, ROLES.TECNICO)),
@@ -80,7 +82,7 @@ export default function ImportarUsuarios({ onCerrar }) {
       usuarios: [...d.usuarios, ...sinRepetir(d.usuarios, nuevos)],
     }));
     setExito(
-      `Se crearon ${nuevos.length} técnicos. Comunícales su correo y la contraseña inicial para que ingresen.`,
+      `Se crearon ${nuevos.length} técnicos. Comunícales su correo y la contraseña inicial: al ingresar deberán cambiarla.`,
     );
     limpiar();
   };
@@ -95,7 +97,7 @@ export default function ImportarUsuarios({ onCerrar }) {
       <Paso
         numero={1}
         titulo="Prepara el archivo"
-        ayuda={`Usa la plantilla: columnas Nombre, Correo y Sede. Sedes válidas: ${SEDES.join(", ")}.`}
+        ayuda={`Usa la plantilla: columnas Nombre, RUT, Correo y Sede. Sedes válidas: ${SEDES.join(", ")}.`}
       >
         <Boton
           type="button"
@@ -159,6 +161,7 @@ export default function ImportarUsuarios({ onCerrar }) {
                   <tr>
                     <th className="px-3 py-2 font-semibold">Fila</th>
                     <th className="px-3 py-2 font-semibold">Nombre</th>
+                    <th className="px-3 py-2 font-semibold">RUT</th>
                     <th className="px-3 py-2 font-semibold">Correo</th>
                     <th className="px-3 py-2 font-semibold">Sede</th>
                     <th className="px-3 py-2 font-semibold">Estado</th>
@@ -171,6 +174,9 @@ export default function ImportarUsuarios({ onCerrar }) {
                         {f.fila}
                       </td>
                       <td className="px-3 py-2 text-slate-900">{f.nombre || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-2 tabular-nums text-slate-700">
+                        {f.rut || "—"}
+                      </td>
                       <td className="break-all px-3 py-2 text-slate-700">
                         {f.correo || "—"}
                       </td>
@@ -196,7 +202,7 @@ export default function ImportarUsuarios({ onCerrar }) {
               onChange={(e) => setClave(e.target.value)}
               autoComplete="new-password"
               maxLength={100}
-              ayuda="Mínimo 8 caracteres. Se aplica a todos los técnicos importados."
+              ayuda="Mínimo 8 caracteres. Se aplica a todos los importados y cada uno deberá cambiarla al ingresar."
             />
           </div>
         )}

@@ -1,8 +1,10 @@
 import { ROLES, SEDES } from "../constantes.js";
+import { formatearRut, validarRut } from "./rut.js";
 import { normalizar } from "./texto.js";
 
 // Encabezados aceptados (ya normalizados: sin tildes ni mayúsculas)
 const ALIAS_NOMBRE = ["nombre", "nombre completo", "nombres"];
+const ALIAS_RUT = ["rut", "run"];
 const ALIAS_CORREO = ["correo", "email", "e-mail", "correo electronico", "mail"];
 const ALIAS_SEDE = ["sede"];
 
@@ -57,10 +59,11 @@ export async function leerTablaExcel(archivo, columnas) {
   }
 }
 
-// Lee técnicos (columnas Nombre, Correo y Sede). Devuelve { filas } o { error }
+// Lee técnicos (columnas Nombre, RUT, Correo y Sede). Devuelve { filas } o { error }
 export async function leerFilasExcel(archivo) {
   const resultado = await leerTablaExcel(archivo, {
     nombre: { alias: ALIAS_NOMBRE, etiqueta: "Nombre" },
+    rut: { alias: ALIAS_RUT, etiqueta: "RUT" },
     correo: { alias: ALIAS_CORREO, etiqueta: "Correo" },
     sede: { alias: ALIAS_SEDE, etiqueta: "Sede" },
   });
@@ -68,6 +71,8 @@ export async function leerFilasExcel(archivo) {
   return {
     filas: resultado.filas.map((f) => ({
       ...f,
+      // Si no es válido se deja como venía, para reconocerlo en la vista previa
+      rut: validarRut(f.rut) ? formatearRut(f.rut) : f.rut,
       correo: f.correo.toLowerCase(),
       // Se guarda con el nombre oficial; si no coincide queda el texto original
       sede: sedeOficial(f.sede) ?? f.sede,
@@ -78,27 +83,40 @@ export async function leerFilasExcel(archivo) {
 // Marca cada fila con el motivo por el que no se puede crear (o null)
 export function validarFilas(filas, usuariosExistentes) {
   const existentes = new Set(usuariosExistentes.map((u) => u.correo));
+  const rutsExistentes = new Set(usuariosExistentes.map((u) => u.rut));
   const vistos = new Set();
+  const rutsVistos = new Set();
 
   return filas.map((f) => {
     let error = null;
     if (f.nombre.length < 3) error = "Nombre muy corto";
+    else if (!validarRut(f.rut)) error = "RUT inválido";
+    else if (rutsExistentes.has(f.rut)) error = "RUT ya registrado";
+    else if (rutsVistos.has(f.rut)) error = "RUT repetido en el archivo";
     else if (!FORMATO_CORREO.test(f.correo)) error = "Correo inválido";
     else if (existentes.has(f.correo)) error = "Correo ya registrado";
     else if (vistos.has(f.correo)) error = "Correo repetido en el archivo";
     else if (!f.sede) error = "Falta la sede";
     else if (!SEDES.includes(f.sede)) error = "Sede no válida";
     vistos.add(f.correo);
+    rutsVistos.add(f.rut);
     return { ...f, error };
   });
 }
 
-// Misma forma que un usuario creado desde el formulario de Usuarios
-export const crearTecnico = ({ nombre, correo, sede }, clave, permisos) => ({
+// Misma forma que un usuario creado desde el formulario de Usuarios. La clave es
+// común a todos los importados, así que cada uno debe cambiarla al ingresar
+export const crearTecnico = (
+  { nombre, rut, correo, sede },
+  clave,
+  permisos,
+) => ({
   id: crypto.randomUUID(),
   nombre,
+  rut,
   correo,
   clave,
+  debeCambiarClave: true,
   rol: ROLES.TECNICO,
   permisos,
   sede,
@@ -124,10 +142,10 @@ export async function descargarLibroXlsx(hojas, nombreArchivo) {
 export const descargarPlantilla = () =>
   descargarXlsx(
     [
-      ["Nombre", "Correo", "Sede"],
-      ["Juan Pérez", "juan.perez@inacap.cl", SEDES[0]],
+      ["Nombre", "RUT", "Correo", "Sede"],
+      ["Juan Pérez", "12.345.678-5", "juan.perez@inacap.cl", SEDES[0]],
     ],
-    [30, 34, 28],
+    [30, 16, 34, 28],
     "Técnicos",
     "plantilla-tecnicos.xlsx",
   );

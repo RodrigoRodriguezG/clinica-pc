@@ -23,6 +23,15 @@ export const anioDeClinica = (clinica) => {
 export const clinicaEsActiva = (clinica, hoy = new Date()) =>
   anioDeClinica(clinica) === hoy.getFullYear();
 
+// Ids de quienes trabajaron en una clínica: su personal asignado y quienes
+// aparecen en sus fichas (aunque después se les haya quitado la asignación)
+export const participantesDe = (datos, clinica) => [
+  ...(clinica.personalIds ?? []),
+  ...datos.fichas
+    .filter((f) => f.clinicaId === clinica.id)
+    .flatMap((f) => [f.recepcionistaId, ...(f.tecnicosIds ?? [])]),
+];
+
 // Clínica en la que el usuario trabaja ahora: del año actual y con él asignado
 export const clinicaActivaDe = (datos, usuario) =>
   datos.clinicas.find(
