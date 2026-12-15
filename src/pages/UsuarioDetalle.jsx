@@ -2,7 +2,12 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useApp } from "../store.jsx";
 import { ETIQUETA_PERMISO } from "../constantes.js";
-import { alternarPermiso, nombreRol } from "../lib/roles.js";
+import {
+  alternarPermiso,
+  nombreRol,
+  permisoFijo,
+  puedeCambiarSusPermisos,
+} from "../lib/roles.js";
 import {
   aplicarRol,
   cambiarActivo,
@@ -58,6 +63,7 @@ function EditarUsuario({ u }) {
   const [confirmarBaja, setConfirmarBaja] = useState(false);
 
   const esYo = u.id === yo.id;
+  const permisosBloqueados = esYo && !puedeCambiarSusPermisos(yo);
   const bloqueoRol = motivoBloqueoCambioRol(datos, u, yo);
   const opcionesRol = [...datos.roles].sort((a, b) =>
     a.nombre.localeCompare(b.nombre),
@@ -191,8 +197,8 @@ function EditarUsuario({ u }) {
         titulo="Permisos"
         contador={`${u.permisos.length} de ${TOTAL_PERMISOS}`}
         descripcion={
-          esYo
-            ? "No puedes cambiar tus propios permisos: pídeselo a otro administrador."
+          permisosBloqueados
+            ? "No puedes cambiar tus propios permisos: pídeselo a un administrador."
             : "Los cambios se guardan al marcar o desmarcar cada permiso."
         }
       >
@@ -200,8 +206,14 @@ function EditarUsuario({ u }) {
           <CasillasPermisos
             permisos={u.permisos}
             contexto={`de ${u.nombre}`}
-            bloqueado={() => esYo}
-            motivoBloqueo="No puedes cambiar tus propios permisos"
+            bloqueado={(p) =>
+              permisosBloqueados || (esYo && permisoFijo(u.rol, p))
+            }
+            motivoBloqueo={
+              permisosBloqueados
+                ? "No puedes cambiar tus propios permisos"
+                : "No puedes quitarte este permiso"
+            }
             onAlternar={(p) =>
               modificar((x) => ({
                 ...x,

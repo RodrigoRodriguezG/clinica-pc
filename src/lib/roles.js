@@ -24,6 +24,11 @@ export const alternarPermiso = (permisos, permiso) =>
 export const permisoFijo = (rolId, permiso) =>
   rolId === ROLES.ADMIN && PERMISOS_FIJOS_ADMIN.includes(permiso);
 
+// Solo el administrador cambia sus propios permisos, menos los fijos. A los demás,
+// aunque gestionen usuarios, se los cambia otra persona: nadie se da más acceso
+export const puedeCambiarSusPermisos = (usuario) =>
+  usuario.rol === ROLES.ADMIN;
+
 // Mensaje de error del nombre, o null si es válido
 export function validarNombreRol(datos, nombre, idActual = null) {
   const limpio = nombre.trim();
@@ -49,8 +54,8 @@ export const crearRol = (nombre, permisos) => ({
 });
 
 // Guarda los cambios de un rol. Si aplicarAUsuarios, quienes tienen el rol
-// reciben los permisos nuevos, menos quien edita ("yo"): nadie cambia sus propios
-// permisos, ni para darse más ni para quedarse fuera del sistema.
+// reciben los permisos nuevos. Si quien edita ("yo") tiene ese rol, sus permisos
+// solo cambian si es administrador.
 export function guardarRol(datos, rolId, { nombre, permisos }, aplicarAUsuarios, yoId) {
   const rol = buscarRol(datos, rolId);
   if (!rol) return datos;
@@ -72,7 +77,8 @@ export function guardarRol(datos, rolId, { nombre, permisos }, aplicarAUsuarios,
     usuarios: !aplicarAUsuarios
       ? datos.usuarios
       : datos.usuarios.map((u) => {
-          if (u.rol !== rolId || u.id === yoId) return u;
+          if (u.rol !== rolId) return u;
+          if (u.id === yoId && !puedeCambiarSusPermisos(u)) return u;
           return { ...u, permisos: [...nuevosPermisos] };
         }),
   };
