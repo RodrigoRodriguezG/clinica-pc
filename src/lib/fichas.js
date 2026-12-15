@@ -75,6 +75,10 @@ export const puedeEntregarFicha = (usuario, ficha, clinica) =>
   ficha.tecnicosIds.includes(usuario.id) &&
   [ESTADO_LISTO, ESTADO_CIERRE_ANTICIPADO].includes(ficha.estado);
 
+// Reabrir una ficha cerrada para corregir algo: mismas condiciones que entregar
+// (una vez entregado el equipo ya no se puede)
+export const puedeReabrirFicha = puedeEntregarFicha;
+
 // Fichas que el usuario puede ver
 // Con "ver todas las fichas" se ven las de las clínicas permitidas (todas las
 // sedes o solo la suya). El técnico ve el historial de los equipos que revisó,
@@ -160,6 +164,20 @@ export const cerrarAnticipadamente = (ficha, tecnicoId, motivo) => ({
   observaciones: [
     ...ficha.observaciones,
     nuevaObservacion(tecnicoId, `Cierre anticipado. Motivo: ${motivo}`),
+  ],
+});
+
+// El técnico olvidó algo: la ficha vuelve a estar en trabajo, sin perder nada.
+// Sin datos técnicos guardados (cierre anticipado temprano) vuelve a "Recibido"
+export const reabrirFicha = (ficha, tecnicoId, motivo) => ({
+  ...ficha,
+  estado:
+    ficha.trabajo && ficha.plantillaIds.length > 0
+      ? ESTADO_EN_REPARACION
+      : "Recibido",
+  observaciones: [
+    ...ficha.observaciones,
+    nuevaObservacion(tecnicoId, `Reabrió la ficha. Motivo: ${motivo}`),
   ],
 });
 

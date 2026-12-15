@@ -228,7 +228,8 @@ export const plantillasBaseDe = (clinicaId) =>
 export const ESTADOS_CERRADOS = ["Entregado", "No retirado"];
 
 // El estado avanza solo: "Recibido" al crear la ficha, "En reparación" al guardar
-// los datos técnicos y "Listo" cuando el técnico cierra la ficha
+// los datos técnicos y "Listo" cuando el técnico cierra la ficha. Desde "Listo" o
+// "Cierre anticipado" el técnico puede reabrirla mientras no entregue el equipo
 
 // Estados en los que los técnicos están trabajando en la ficha
 export const ESTADOS_EN_TRABAJO = ["Recibido", "En reparación"];

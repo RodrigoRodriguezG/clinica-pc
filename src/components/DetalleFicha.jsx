@@ -17,6 +17,8 @@ import {
   cerrarFicha,
   entregarFicha,
   puedeEntregarFicha,
+  puedeReabrirFicha,
+  reabrirFicha,
   estadoTrasGuardarDatos,
 } from "../lib/fichas.js";
 import {
@@ -41,6 +43,29 @@ import Campo from "./ui/Campo.jsx";
 import Insignia from "./ui/Insignia.jsx";
 import PestanasNav from "./ui/PestanasNav.jsx";
 import { IconoTelefono } from "./ui/iconos.jsx";
+
+// Acciones de la ficha que piden un motivo
+const TEXTOS_MOTIVO = {
+  rechazar: {
+    descripcion:
+      "Rechazar devuelve la ficha: sales de la pareja y Servicio al cliente la reasigna a otros técnicos.",
+    ejemplo: "Ej. No tengo experiencia con esta falla de placa madre.",
+    boton: "Confirmar rechazo",
+  },
+  cerrar: {
+    descripcion:
+      "El cierre anticipado deja de trabajar en el equipo. La ficha queda en solo lectura hasta que se avise al propietario y se entregue.",
+    ejemplo: "Ej. El equipo no tiene reparación; la placa está dañada.",
+    boton: "Confirmar cierre anticipado",
+  },
+  reabrir: {
+    descripcion:
+      "Podrás editar la ficha otra vez y tendrás que cerrarla de nuevo para entregar el equipo. Si ya se avisó al propietario, contáctalo para que no venga todavía.",
+    ejemplo: "Ej. Faltó registrar el cambio de pasta térmica.",
+    boton: "Confirmar reapertura",
+    variante: "primario",
+  },
+};
 
 // onRechazada: se llama cuando el técnico rechaza la ficha (puede dejar de verla)
 export default function DetalleFicha({ ficha, onRechazada }) {
@@ -78,11 +103,9 @@ export default function DetalleFicha({ ficha, onRechazada }) {
   const [aviso, setAviso] = useState("");
   const [errorDatos, setErrorDatos] = useState("");
   const [confirmarReingreso, setConfirmarReingreso] = useState(false);
-  const [accion, setAccion] = useState(null); // 'rechazar' | 'cerrar' | null
+  const [accion, setAccion] = useState(null); // clave de TEXTOS_MOTIVO o null
   const [confirmarCierre, setConfirmarCierre] = useState(false);
   const [confirmarEntrega, setConfirmarEntrega] = useState(false);
-  const [motivo, setMotivo] = useState("");
-  const [errorAccion, setErrorAccion] = useState("");
   const [datosForm, setDatosForm] = useState({
     marca: equipo?.marca ?? "",
     modelo: equipo?.modelo ?? "",
@@ -305,22 +328,29 @@ export default function DetalleFicha({ ficha, onRechazada }) {
   const abrirAccion = (tipo) => {
     setAccion(tipo);
     setConfirmarCierre(false);
-    setMotivo("");
-    setErrorAccion("");
+    setConfirmarEntrega(false);
   };
 
-  const confirmarAccion = (e) => {
-    e.preventDefault();
-    const limpio = motivo.trim();
-    if (limpio.length < 10)
-      return setErrorAccion("Explica el motivo en al menos 10 caracteres.");
-    modificar((f) =>
-      accion === "rechazar"
-        ? rechazarFicha(f, usuario.id, limpio)
-        : cerrarAnticipadamente(f, usuario.id, limpio),
-    );
+  const pedirEntrega = () => {
     setAccion(null);
+    setConfirmarEntrega(true);
+  };
+
+  const confirmarAccion = (motivo) => {
+    const aplicar = {
+      rechazar: rechazarFicha,
+      cerrar: cerrarAnticipadamente,
+      reabrir: reabrirFicha,
+    }[accion];
+    modificar((f) => aplicar(f, usuario.id, motivo));
+    setAccion(null);
+    setAviso("");
     if (accion === "rechazar") onRechazada?.();
+    if (accion === "reabrir") {
+      setAviso("Ficha reabierta. Ciérrala de nuevo cuando termines.");
+      // Sin los datos técnicos, las demás pestañas quedan bloqueadas
+      if (!datosCompletos) setPestana("datos");
+    }
   };
 
   const PESTANAS = [
@@ -797,7 +827,7 @@ export default function DetalleFicha({ ficha, onRechazada }) {
           </h3>
           {!confirmarEntrega ? (
             <Boton
-              onClick={() => setConfirmarEntrega(true)}
+              onClick={pedirEntrega}
               bloque
               className="sm:w-auto"
             >
@@ -830,6 +860,29 @@ export default function DetalleFicha({ ficha, onRechazada }) {
         </section>
       )}
 
+      {/* Reabrir: el técnico olvidó algo y el equipo aún no se entrega */}
+      {puedeReabrirFicha(usuario, ficha, clinica) && (
+        <section className="space-y-3 border-t border-slate-200 pt-4">
+          <h3 className="font-semibold text-slate-900">¿Se te olvidó algo?</h3>
+          {accion !== "reabrir" ? (
+            <Boton
+              variante="secundario"
+              onClick={() => abrirAccion("reabrir")}
+              bloque
+              className="sm:w-auto"
+            >
+              Reabrir ficha
+            </Boton>
+          ) : (
+            <FormularioMotivo
+              {...TEXTOS_MOTIVO.reabrir}
+              onConfirmar={confirmarAccion}
+              onCancelar={() => setAccion(null)}
+            />
+          )}
+        </section>
+      )}
+
       {/* Encuesta de satisfacción: constancia de recepción del propietario */}
       {ficha.estado === ESTADO_ENTREGADO && ficha.tokenEncuesta && (
         <EncuestaFicha ficha={ficha} />
@@ -858,49 +911,69 @@ export default function DetalleFicha({ ficha, onRechazada }) {
               </Boton>
             </div>
           ) : (
-            <form
-              onSubmit={confirmarAccion}
-              className="space-y-3 rounded-control border border-amber-300 bg-amber-50 p-4"
-            >
-              <p className="text-amber-900">
-                {accion === "rechazar"
-                  ? "Rechazar devuelve la ficha: sales de la pareja y Servicio al cliente la reasigna a otros técnicos."
-                  : "El cierre anticipado deja de trabajar en el equipo. La ficha queda en solo lectura hasta que se avise al propietario y se entregue."}
-              </p>
-              <Campo
-                as="textarea"
-                etiqueta="Motivo (obligatorio)"
-                rows={3}
-                maxLength={300}
-                value={motivo}
-                onChange={(e) => setMotivo(e.target.value)}
-                placeholder={
-                  accion === "rechazar"
-                    ? "Ej. No tengo experiencia con esta falla de placa madre."
-                    : "Ej. El equipo no tiene reparación; la placa está dañada."
-                }
-                autoComplete="off"
-              />
-              {errorAccion && (
-                <Alerta variante="error" role="alert">
-                  {errorAccion}
-                </Alerta>
-              )}
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Boton type="submit" variante="peligro">
-                  {accion === "rechazar"
-                    ? "Confirmar rechazo"
-                    : "Confirmar cierre anticipado"}
-                </Boton>
-                <Boton variante="secundario" onClick={() => setAccion(null)}>
-                  Cancelar
-                </Boton>
-              </div>
-            </form>
+            <FormularioMotivo
+              key={accion}
+              {...TEXTOS_MOTIVO[accion]}
+              onConfirmar={confirmarAccion}
+              onCancelar={() => setAccion(null)}
+            />
           )}
         </section>
       )}
     </div>
+  );
+}
+
+// Pide el motivo (obligatorio) antes de rechazar, cerrar anticipadamente o reabrir
+function FormularioMotivo({
+  descripcion,
+  ejemplo,
+  boton,
+  variante = "peligro",
+  onConfirmar,
+  onCancelar,
+}) {
+  const [motivo, setMotivo] = useState("");
+  const [error, setError] = useState("");
+
+  const confirmar = (e) => {
+    e.preventDefault();
+    const limpio = motivo.trim();
+    if (limpio.length < 10)
+      return setError("Explica el motivo en al menos 10 caracteres.");
+    onConfirmar(limpio);
+  };
+
+  return (
+    <form
+      onSubmit={confirmar}
+      className="space-y-3 rounded-control border border-amber-300 bg-amber-50 p-4"
+    >
+      <p className="text-amber-900">{descripcion}</p>
+      <Campo
+        as="textarea"
+        etiqueta="Motivo (obligatorio)"
+        rows={3}
+        maxLength={300}
+        value={motivo}
+        onChange={(e) => setMotivo(e.target.value)}
+        placeholder={ejemplo}
+        autoComplete="off"
+      />
+      {error && (
+        <Alerta variante="error" role="alert">
+          {error}
+        </Alerta>
+      )}
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Boton type="submit" variante={variante}>
+          {boton}
+        </Boton>
+        <Boton variante="secundario" onClick={onCancelar}>
+          Cancelar
+        </Boton>
+      </div>
+    </form>
   );
 }
 
