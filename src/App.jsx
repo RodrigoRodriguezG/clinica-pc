@@ -21,6 +21,9 @@ import Checklists from "./pages/Checklists.jsx";
 import FormInscripcion from "./pages/FormInscripcion.jsx";
 import Recepcion from "./pages/Recepcion.jsx";
 import Fichas from "./pages/Fichas.jsx";
+import FichaDetalle from "./pages/FichaDetalle.jsx";
+import UsuarioDetalle from "./pages/UsuarioDetalle.jsx";
+import RolDetalle from "./pages/RolDetalle.jsx";
 import ClinicaDetalle from "./pages/ClinicaDetalle.jsx";
 import GenerarQR from "./pages/GenerarQR.jsx";
 import Roles from "./pages/Roles.jsx";
@@ -323,6 +326,12 @@ function Panel() {
 
   const inicio = grupos[0]?.opciones[0]?.ruta;
 
+  // Cada página parte desde arriba (cambiar un filtro no mueve la vista)
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [pathname]);
+
   useEffect(() => {
     if (!menuAbierto) return undefined;
 
@@ -549,6 +558,32 @@ function Panel() {
               }
             />
             <Route
+              path="/fichas/:fichaId"
+              element={
+                <Protegida
+                  permiso={[...ALCANCES.fichas, PERMISOS.REVISAR_EQUIPOS]}
+                >
+                  <FichaDetalle />
+                </Protegida>
+              }
+            />
+            <Route
+              path="/usuarios/:usuarioId"
+              element={
+                <Protegida permiso={PERMISOS.GESTIONAR_USUARIOS}>
+                  <UsuarioDetalle />
+                </Protegida>
+              }
+            />
+            <Route
+              path="/roles/:rolId"
+              element={
+                <Protegida permiso={PERMISOS.GESTIONAR_ROLES}>
+                  <RolDetalle />
+                </Protegida>
+              }
+            />
+            <Route
               path="/clinicas/:clinicaId"
               element={
                 <Protegida permiso={ALCANCES.clinicas}>
@@ -587,7 +622,9 @@ function Raiz() {
 export default function App() {
   return (
     <AppProvider>
-      <HashRouter>
+      {/* Sin transiciones: los buscadores guardan su texto en la URL y deben
+          actualizarse al instante para no perder letras al escribir */}
+      <HashRouter useTransitions={false}>
         <Raiz />
       </HashRouter>
     </AppProvider>

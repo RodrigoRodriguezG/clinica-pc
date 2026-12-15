@@ -7,6 +7,9 @@ const CONTROL_BASE =
 
 export default function Campo({
   etiqueta,
+  // Solo para lectores de pantalla: cuando el placeholder o la primera opción
+  // ya dicen de qué campo se trata
+  etiquetaOculta = false,
   id,
   ayuda,
   error,
@@ -25,10 +28,12 @@ export default function Campo({
   const esRequerido = requerido || props.required;
 
   return (
-    <div className={cx("space-y-1.5", className)}>
+    <div className={cx(!etiquetaOculta && "space-y-1.5", className)}>
       <label
         htmlFor={idCampo}
-        className="block text-sm font-medium text-slate-700"
+        className={
+          etiquetaOculta ? "sr-only" : "block text-sm font-medium text-slate-700"
+        }
       >
         {etiqueta}
         {esRequerido && (

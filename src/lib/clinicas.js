@@ -8,6 +8,11 @@ export const nombreClinica = (clinica) => {
   return sigla ? `${clinica.nombre} · ${sigla}` : clinica.nombre;
 };
 
+// Igual, para celdas angostas: si no cabe en una línea, la sigla baja junto al
+// año ("2026 · LA") en vez de quedar sola
+export const nombreClinicaEnTabla = (clinica) =>
+  nombreClinica(clinica).replaceAll(" · ", "\u00a0·\u00a0");
+
 // Año de una clínica: el año de su primer día (null si no tiene días)
 export const anioDeClinica = (clinica) => {
   const primero = [...(clinica.dias ?? [])].sort()[0];

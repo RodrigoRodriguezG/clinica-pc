@@ -1,10 +1,9 @@
-import { createElement, useState } from "react";
+import { useState } from "react";
 import { useApp } from "../store.jsx";
 import {
   ESTADO_CIERRE_ANTICIPADO,
   ESTADO_ENTREGADO,
   ESTADO_LISTO,
-  NO_APLICA,
 } from "../constantes.js";
 import { nombreCompleto, mostrarTelefono, normalizar } from "../lib/texto.js";
 import {
@@ -21,7 +20,9 @@ import {
   estadoTrasGuardarDatos,
 } from "../lib/fichas.js";
 import {
+  RESULTADO,
   aplicarPlantilla,
+  claveResultado,
   esPlantillaDeServicio,
   plantillasOrdenadas,
   quitarPlantilla,
@@ -32,57 +33,16 @@ import {
 import { clinicaDeFicha, mismaSede } from "../lib/sedes.js";
 import AtencionAnterior from "./AtencionAnterior.jsx";
 import EncuestaFicha from "./EncuestaFicha.jsx";
+import TablaChecklist from "./TablaChecklist.jsx";
 import Alerta from "./ui/Alerta.jsx";
 import Boton from "./ui/Boton.jsx";
 import Campo from "./ui/Campo.jsx";
 import Insignia from "./ui/Insignia.jsx";
 import PestanasNav from "./ui/PestanasNav.jsx";
-import { IconoCheck, IconoTelefono, IconoXCircle } from "./ui/iconos.jsx";
+import { IconoTelefono } from "./ui/iconos.jsx";
 
-// ok: true = correcto, false = con falla, 'na' = no aplica, null = pendiente
-const VALOR = { ok: true, falla: false, na: NO_APLICA };
-const CLAVE = (v) =>
-  v === true ? "ok" : v === false ? "falla" : v === NO_APLICA ? "na" : null;
-
-function IconoNoAplica({ className }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="9" />
-      <path d="M8 12h8" />
-    </svg>
-  );
-}
-
-const OPCIONES_CHECKLIST = [
-  {
-    clave: "ok",
-    texto: "Correcto",
-    Icono: IconoCheck,
-    activo: "border-exito bg-exito-tenue text-exito-fuerte",
-  },
-  {
-    clave: "falla",
-    texto: "Con falla",
-    Icono: IconoXCircle,
-    activo: "border-error bg-error-tenue text-error",
-  },
-  {
-    clave: "na",
-    texto: "No aplica",
-    Icono: IconoNoAplica,
-    activo: "border-slate-400 bg-slate-100 text-slate-700",
-  },
-];
-
-export default function DetalleFicha({ ficha }) {
+// onRechazada: se llama cuando el técnico rechaza la ficha (puede dejar de verla)
+export default function DetalleFicha({ ficha, onRechazada }) {
   const { datos, actualizar, usuario } = useApp();
 
   const equipo = datos.equipos.find((e) => e.id === ficha.equipoId);
@@ -113,8 +73,6 @@ export default function DetalleFicha({ ficha }) {
   const [verAnterior, setVerAnterior] = useState(false);
   // Checklist que el técnico eligió en el desplegable (null = automático)
   const [seccionActiva, setSeccionActiva] = useState(null);
-  // Observación de un ítem que se está escribiendo: { clave, texto }
-  const [editandoNota, setEditandoNota] = useState(null);
   const [aviso, setAviso] = useState("");
   const [errorDatos, setErrorDatos] = useState("");
   const [confirmarReingreso, setConfirmarReingreso] = useState(false);
@@ -281,7 +239,7 @@ export default function DetalleFicha({ ficha }) {
       checklist: f.checklist.map((i) =>
         i.plantillaId !== plantillaId || i.itemId !== itemId
           ? i
-          : { ...i, ok: CLAVE(i.ok) === clave ? null : VALOR[clave] },
+          : { ...i, ok: claveResultado(i.ok) === clave ? null : RESULTADO[clave] },
       ),
     }));
 
@@ -307,8 +265,7 @@ export default function DetalleFicha({ ficha }) {
   };
 
   // Observación opcional de un ítem del checklist; vacía se borra
-  const guardarNota = (plantillaId, itemId) => {
-    const nota = editandoNota.texto.trim();
+  const guardarNota = (plantillaId, itemId, nota) =>
     modificar((f) => ({
       ...f,
       checklist: f.checklist.map((i) => {
@@ -317,8 +274,6 @@ export default function DetalleFicha({ ficha }) {
         return nota ? { ...resto, nota } : resto;
       }),
     }));
-    setEditandoNota(null);
-  };
 
   // Observaciones (internas) y anotaciones (las ve el propietario en la
   // encuesta) son listas con el mismo formato
@@ -357,6 +312,7 @@ export default function DetalleFicha({ ficha }) {
         : cerrarAnticipadamente(f, usuario.id, limpio),
     );
     setAccion(null);
+    if (accion === "rechazar") onRechazada?.();
   };
 
   const PESTANAS = [
@@ -725,102 +681,30 @@ export default function DetalleFicha({ ficha }) {
               ))}
             </Campo>
           )}
-          {seccion && [seccion].map((s) => {
-            const hechos = hechosDe(s);
-            return (
-              <div key={s.plantillaId} className="space-y-3">
-                <h3 className="flex items-baseline justify-between gap-2 border-b border-slate-200 pb-1.5 font-semibold text-slate-900">
-                  <span>{s.nombre}</span>
-                  <span className="text-xs font-normal text-slate-500">
-                    {hechos}/{s.items.length}
-                  </span>
-                </h3>
-                <ul className="space-y-3">
-                  {s.items.map((i) => {
-                    const valorActual = CLAVE(i.ok);
-                    return (
-                      <li
-                        key={i.itemId}
-                        className="rounded-control border border-slate-200 bg-white p-3 sm:p-4"
-                      >
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                          <p className="font-medium text-slate-800">
-                            {i.texto}
-                            {valorActual === null && (
-                              <span className="ml-2 text-xs font-normal text-slate-500">
-                                Pendiente
-                              </span>
-                            )}
-                          </p>
-                          <div
-                            role="group"
-                            aria-label={`Resultado: ${i.texto} (${s.nombre})`}
-                            className="grid grid-cols-3 gap-1.5 sm:w-auto"
-                          >
-                            {OPCIONES_CHECKLIST.map(
-                              ({ clave, texto, Icono, activo }) => {
-                                const seleccionado = valorActual === clave;
-                                return (
-                                  <button
-                                    key={clave}
-                                    type="button"
-                                    aria-pressed={seleccionado}
-                                    aria-label={`${texto}: ${i.texto}`}
-                                    disabled={!editable}
-                                    onClick={() => {
-                                      // Fija el checklist para que no salte
-                                      // al siguiente al completarlo
-                                      setSeccionActiva(s.plantillaId);
-                                      cambiarItem(s.plantillaId, i.itemId, clave);
-                                    }}
-                                    className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control border px-2 py-2 text-xs font-semibold leading-tight transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${
-                                      seleccionado
-                                        ? activo
-                                        : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
-                                    }`}
-                                  >
-                                    {createElement(Icono, {
-                                      className: "h-4 w-4 shrink-0",
-                                    })}
-                                    <span className="text-center">{texto}</span>
-                                  </button>
-                                );
-                              },
-                            )}
-                          </div>
-                        </div>
-                        <NotaItem
-                          item={i}
-                          editable={editable}
-                          editando={
-                            editandoNota?.clave === `${s.plantillaId}:${i.itemId}`
-                              ? editandoNota
-                              : null
-                          }
-                          onEditar={() =>
-                            setEditandoNota({
-                              clave: `${s.plantillaId}:${i.itemId}`,
-                              texto: i.nota ?? "",
-                            })
-                          }
-                          onCambiar={(texto) =>
-                            setEditandoNota((prev) => ({ ...prev, texto }))
-                          }
-                          onGuardar={() => guardarNota(s.plantillaId, i.itemId)}
-                          onCancelar={() => setEditandoNota(null)}
-                        />
-                      </li>
-                    );
-                  })}
-                  {s.items.length === 0 && (
-                    <li className="text-slate-600">
-                      Este checklist no tiene ítems.
-                    </li>
-                  )}
-                </ul>
-              </div>
-            );
-          })}
+          {seccion && (
+            <div className="space-y-3">
+              <h3 className="flex items-baseline justify-between gap-2 font-semibold text-slate-900">
+                <span>{seccion.nombre}</span>
+                <span className="text-xs font-normal tabular-nums text-slate-500">
+                  {hechosDe(seccion)}/{seccion.items.length}
+                </span>
+              </h3>
+              <TablaChecklist
+                key={seccion.plantillaId}
+                seccion={seccion}
+                editable={editable}
+                onMarcar={(itemId, clave) => {
+                  // Fija el checklist para que no salte al siguiente al
+                  // completarlo
+                  setSeccionActiva(seccion.plantillaId);
+                  cambiarItem(seccion.plantillaId, itemId, clave);
+                }}
+                onGuardarNota={(itemId, nota) =>
+                  guardarNota(seccion.plantillaId, itemId, nota)
+                }
+              />
+            </div>
+          )}
           {secciones.length === 0 && (
             <Alerta variante="info">Esta ficha no tiene servicios.</Alerta>
           )}
@@ -1007,64 +891,6 @@ export default function DetalleFicha({ ficha }) {
             </form>
           )}
         </section>
-      )}
-    </div>
-  );
-}
-
-// Observación opcional bajo un ítem del checklist
-function NotaItem({
-  item,
-  editable,
-  editando,
-  onEditar,
-  onCambiar,
-  onGuardar,
-  onCancelar,
-}) {
-  if (editando)
-    return (
-      <div className="mt-3 space-y-2">
-        <Campo
-          as="textarea"
-          etiqueta="Observación (opcional)"
-          aria-label={`Observación: ${item.texto}`}
-          rows={2}
-          maxLength={300}
-          value={editando.texto}
-          onChange={(e) => onCambiar(e.target.value)}
-          placeholder="Opcional. Ej. Se cambió el ventilador por uno nuevo."
-          autoComplete="off"
-          autoFocus
-        />
-        <div className="flex gap-2">
-          <Boton tamano="sm" onClick={onGuardar}>
-            Guardar
-          </Boton>
-          <Boton variante="secundario" tamano="sm" onClick={onCancelar}>
-            Cancelar
-          </Boton>
-        </div>
-      </div>
-    );
-
-  return (
-    <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
-      {item.nota && (
-        <p className="text-slate-600">
-          <span className="font-semibold text-slate-700">Observación:</span>{" "}
-          {item.nota}
-        </p>
-      )}
-      {editable && (
-        <button
-          type="button"
-          onClick={onEditar}
-          aria-label={`${item.nota ? "Editar" : "Agregar"} observación: ${item.texto}`}
-          className="min-h-8 font-semibold text-inacap-oscuro underline decoration-inacap/40 underline-offset-2 hover:decoration-inacap"
-        >
-          {item.nota ? "Editar observación" : "Agregar observación"}
-        </button>
       )}
     </div>
   );

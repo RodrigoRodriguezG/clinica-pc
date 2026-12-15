@@ -7,6 +7,9 @@ export default function BarraFiltros({
   hayFiltros = false,
   onLimpiar,
   chips,
+  // Sobre una tabla: el primer campo (buscador) toma el ancho libre y los
+  // demás quedan al lado con ancho fijo
+  compacta = false,
   className = "",
   children,
 }) {
@@ -20,7 +23,14 @@ export default function BarraFiltros({
     <div role="search" className={cx("space-y-3", className)}>
       {children && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
+          <div
+            className={cx(
+              "min-w-0 flex-1 gap-3",
+              compacta
+                ? "flex flex-col sm:flex-row sm:items-end sm:gap-2 sm:*:w-52 sm:*:shrink-0 sm:*:first:w-auto sm:*:first:min-w-0 sm:*:first:flex-1"
+                : "grid sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]",
+            )}
+          >
             {children}
           </div>
           {!chips && limpiar}

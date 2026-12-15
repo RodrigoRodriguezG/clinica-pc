@@ -1,6 +1,5 @@
-import { useState } from "react";
 import { useApp } from "../store.jsx";
-import { nombreClinica } from "../lib/clinicas.js";
+import { nombreClinica, nombreClinicaEnTabla } from "../lib/clinicas.js";
 import {
   ESTADOS_FICHA,
   ESTADO_POR_REASIGNAR,
@@ -11,38 +10,89 @@ import { normalizar } from "../lib/texto.js";
 import { formatearFecha, fechaLocal } from "../lib/fechas.js";
 import { fichasVisibles } from "../lib/fichas.js";
 import { puedeClinica, tieneAlcance } from "../lib/sedes.js";
-import DetalleFicha from "../components/DetalleFicha.jsx";
+import { ordenarFilas } from "../lib/orden.js";
+import { useParametrosUrl } from "../lib/useParametrosUrl.js";
 import Boton from "../components/ui/Boton.jsx";
 import Campo from "../components/ui/Campo.jsx";
 import Encabezado from "../components/ui/Encabezado.jsx";
 import EstadoVacio from "../components/ui/EstadoVacio.jsx";
 import Insignia from "../components/ui/Insignia.jsx";
-import Tarjeta from "../components/ui/Tarjeta.jsx";
-import Seccion from "../components/ui/Seccion.jsx";
+import Tabla, { DatoSecundario } from "../components/ui/Tabla.jsx";
+import Total from "../components/ui/Total.jsx";
 import BarraFiltros from "../components/ui/BarraFiltros.jsx";
 import Chips from "../components/ui/Chips.jsx";
-import { cx } from "../components/ui/cx.js";
-import {
-  IconoChevronAbajo,
-  IconoFichas,
-  IconoMonitor,
-} from "../components/ui/iconos.jsx";
+import { IconoFichas } from "../components/ui/iconos.jsx";
 
 // Estados en los que el técnico tiene el equipo en su poder
 const ESTADOS_EN_PODER = ["Recibido", "En reparación", "Listo"];
 const EN_PODER = "en-poder";
 
-const filtrosIniciales = (estado) => ({
-  texto: "",
-  estado,
-  clinicaId: "",
-  fecha: "",
-});
-
 const posicionEstado = (estado) => {
   const i = ESTADOS_FICHA.indexOf(estado);
   return i === -1 ? ESTADOS_FICHA.length : i;
 };
+
+const columnasFichas = ({ usuario, esTecnico, verTodas }) =>
+  [
+    {
+      id: "ficha",
+      titulo: "Ficha",
+      desde: "md",
+      className: "whitespace-nowrap tabular-nums",
+      valor: ({ ficha }) => ficha.numero,
+      celda: ({ ficha }) => ficha.numero,
+    },
+    {
+      id: "equipo",
+      titulo: "Equipo",
+      principal: true,
+      valor: ({ nombreEquipo }) => nombreEquipo,
+      celda: ({ ficha, nombreEquipo, clinica, fecha }) => (
+        <>
+          {nombreEquipo}
+          <DatoSecundario hasta="md">
+            {ficha.numero} · {clinica}
+          </DatoSecundario>
+          <DatoSecundario hasta="lg">{formatearFecha(fecha)}</DatoSecundario>
+          {esTecnico && !ficha.tecnicosIds.includes(usuario.id) && (
+            <Insignia tono="blanco" punto={false} className="mt-1.5">
+              Historial del equipo
+            </Insignia>
+          )}
+        </>
+      ),
+    },
+    {
+      id: "clinica",
+      titulo: "Clínica",
+      desde: "md",
+      valor: ({ clinica }) => clinica,
+      celda: ({ clinica }) => clinica,
+    },
+    // El técnico solo ve fichas suyas o de equipos que revisó
+    verTodas && {
+      id: "tecnicos",
+      titulo: "Técnicos",
+      desde: "xl",
+      valor: ({ tecnicos }) => tecnicos,
+      celda: ({ tecnicos }) =>
+        tecnicos || <span className="text-slate-500">Sin asignar</span>,
+    },
+    {
+      id: "recepcion",
+      titulo: "Recepción",
+      desde: "lg",
+      className: "whitespace-nowrap tabular-nums",
+      valor: ({ ficha }) => ficha.creada,
+      celda: ({ fecha }) => formatearFecha(fecha),
+    },
+    {
+      id: "estado",
+      titulo: "Estado",
+      valor: ({ ficha }) => posicionEstado(ficha.estado),
+      celda: ({ ficha }) => <Insignia estado={ficha.estado} />,
+    },
+  ].filter(Boolean);
 
 export default function Fichas() {
   const { datos, usuario } = useApp();
@@ -58,14 +108,22 @@ export default function Fichas() {
   const soloTecnico = esTecnico && !verTodas;
   const estadoPorDefecto = soloTecnico ? EN_PODER : "";
 
-  const [filtros, setFiltros] = useState(() =>
-    filtrosIniciales(estadoPorDefecto),
-  );
-  const [abierta, setAbierta] = useState(null);
-  const limpiar = () => setFiltros(filtrosIniciales(estadoPorDefecto));
+  const [filtros, cambiarUrl] = useParametrosUrl({
+    texto: "",
+    estado: estadoPorDefecto,
+    clinicaId: "",
+    fecha: "",
+    orden: "",
+  });
+  const limpiar = () =>
+    cambiarUrl({
+      texto: "",
+      estado: estadoPorDefecto,
+      clinicaId: "",
+      fecha: "",
+    });
 
-  const cambiar = (campo) => (e) =>
-    setFiltros({ ...filtros, [campo]: e.target.value });
+  const cambiar = (campo) => (e) => cambiarUrl({ [campo]: e.target.value });
 
   const opcionesEstado = soloTecnico
     ? [
@@ -83,9 +141,6 @@ export default function Fichas() {
   const q = normalizar(filtros.texto.trim());
   const lista = visibles
     .filter((f) => {
-      // La ficha abierta no desaparece si cambia de estado (por ejemplo, al
-      // entregarla debe seguir a la vista para mostrar el QR de la encuesta)
-      if (f.id === abierta) return true;
       const eq = datos.equipos.find((e) => e.id === f.equipoId);
       if (filtros.estado === EN_PODER) {
         if (
@@ -114,7 +169,28 @@ export default function Fichas() {
       (a, b) =>
         posicionEstado(a.estado) - posicionEstado(b.estado) ||
         b.creada.localeCompare(a.creada),
-    );
+    )
+    .map((f) => {
+      const eq = datos.equipos.find((e) => e.id === f.equipoId);
+      return {
+        ficha: f,
+        nombreEquipo:
+          [eq?.tipo, eq?.marca, eq?.modelo].filter(Boolean).join(" · ") ||
+          "Equipo no disponible",
+        clinica: nombreClinicaEnTabla(
+          datos.clinicas.find((c) => c.id === f.clinicaId),
+        ),
+        tecnicos: f.tecnicosIds
+          .map(
+            (id) =>
+              datos.usuarios.find((u) => u.id === id)?.nombre ??
+              "Usuario no disponible",
+          )
+          .join(", "),
+        fecha: fechaLocal(f.creada),
+      };
+    });
+  const columnas = columnasFichas({ usuario, esTecnico, verTodas });
 
   const hayFiltros =
     filtros.texto ||
@@ -123,44 +199,48 @@ export default function Fichas() {
     filtros.fecha;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <Encabezado
         titulo={verTodas ? "Fichas" : "Mis fichas"}
         descripcion={
-          verTodas
-            ? "Estado y detalle de cada atención."
-            : "Tus fichas asignadas y su historial."
+          <Total
+            visibles={lista.length}
+            total={visibles.length}
+            uno="ficha"
+            varios="fichas"
+          />
         }
       />
 
-      <Seccion titulo="Resultados" contador={lista.length}>
+      <section aria-label="Listado de fichas" className="space-y-4">
         <BarraFiltros
+          compacta
           hayFiltros={Boolean(hayFiltros)}
           onLimpiar={limpiar}
           chips={
             <Chips
               etiqueta="Filtrar por estado"
               valor={filtros.estado}
-              onChange={(v) => setFiltros({ ...filtros, estado: v })}
+              onChange={(v) => cambiarUrl({ estado: v })}
               opciones={opcionesEstado}
             />
           }
         >
           <Campo
-            etiqueta="Buscar"
+            etiqueta="Buscar ficha"
+            etiquetaOculta
             type="search"
             placeholder="Ficha, equipo, marca o serie"
             value={filtros.texto}
             onChange={cambiar("texto")}
-            aria-label="Buscar ficha"
             autoComplete="off"
           />
           <Campo
             as="select"
-            etiqueta="Clínica"
+            etiqueta="Filtrar por clínica"
+            etiquetaOculta
             value={filtros.clinicaId}
             onChange={cambiar("clinicaId")}
-            aria-label="Filtrar por clínica"
           >
             <option value="">Todas las clínicas</option>
             {clinicasFiltro.map((c) => (
@@ -170,11 +250,10 @@ export default function Fichas() {
             ))}
           </Campo>
           <Campo
-            etiqueta="Fecha"
+            etiqueta="Fecha de recepción"
             type="date"
             value={filtros.fecha}
             onChange={cambiar("fecha")}
-            aria-label="Filtrar por fecha de recepción"
           />
         </BarraFiltros>
 
@@ -199,95 +278,17 @@ export default function Fichas() {
             }
           />
         ) : (
-          <ul className="space-y-3">
-            {lista.map((f) => {
-              const eq = datos.equipos.find((e) => e.id === f.equipoId);
-              const clinica = datos.clinicas.find((c) => c.id === f.clinicaId);
-              const asignada = f.tecnicosIds.includes(usuario.id);
-              const expandida = abierta === f.id;
-              return (
-                <Tarjeta
-                  as="li"
-                  key={f.id}
-                  interactiva
-                  className={cx(
-                    "overflow-hidden",
-                    expandida && "shadow-tarjeta-hover",
-                  )}
-                >
-                  {/* Toda la cabecera abre y cierra el detalle */}
-                  <button
-                    type="button"
-                    onClick={() => setAbierta(expandida ? null : f.id)}
-                    aria-expanded={expandida}
-                    aria-controls={`detalle-${f.id}`}
-                    className={cx(
-                      "group flex w-full cursor-pointer items-center justify-between gap-4 p-4 text-left [-webkit-tap-highlight-color:transparent] transition-colors duration-150 hover:bg-slate-50 sm:p-5",
-                      expandida ? "rounded-t-tarjeta" : "rounded-tarjeta",
-                    )}
-                  >
-                    <span className="flex min-w-0 items-start gap-3">
-                      <span
-                        aria-hidden="true"
-                        className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-inacap-tenue text-inacap-oscuro sm:flex"
-                      >
-                        <IconoMonitor className="h-5 w-5" />
-                      </span>
-                      <span className="block min-w-0">
-                        <span className="block truncate text-xs font-semibold uppercase tracking-wide text-inacap">
-                          {nombreClinica(clinica)}
-                        </span>
-                        <span className="mt-1 flex flex-wrap items-center gap-2">
-                          <span className="font-semibold leading-snug text-slate-900">
-                            {[eq?.tipo, eq?.marca, eq?.modelo]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </span>
-                          <Insignia estado={f.estado} />
-                          {esTecnico && !asignada && (
-                            <Insignia tono="blanco" punto={false}>
-                              Historial del equipo
-                            </Insignia>
-                          )}
-                        </span>
-                        <span className="mt-1 block text-xs leading-relaxed text-slate-600">
-                          <span className="font-medium tabular-nums text-slate-700">
-                            {f.numero}
-                          </span>{" "}
-                          · {formatearFecha(fechaLocal(f.creada))}
-                        </span>
-                      </span>
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className={cx(
-                        "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors duration-150 group-hover:bg-white group-hover:text-slate-900",
-                        expandida && "bg-slate-100 text-slate-900",
-                      )}
-                    >
-                      <IconoChevronAbajo
-                        className={cx(
-                          "h-5 w-5 transition-transform duration-150",
-                          expandida && "rotate-180",
-                        )}
-                      />
-                    </span>
-                  </button>
-
-                  {expandida && (
-                    <div
-                      id={`detalle-${f.id}`}
-                      className="border-t border-slate-200 bg-slate-50 p-4 sm:p-5"
-                    >
-                      <DetalleFicha ficha={f} />
-                    </div>
-                  )}
-                </Tarjeta>
-              );
-            })}
-          </ul>
+          <Tabla
+            titulo="Fichas"
+            columnas={columnas}
+            filas={ordenarFilas(lista, columnas, filtros.orden)}
+            claveFila={({ ficha }) => ficha.id}
+            orden={filtros.orden}
+            onOrdenar={(orden) => cambiarUrl({ orden })}
+            enlaceFila={({ ficha }) => `/fichas/${ficha.id}`}
+          />
         )}
-      </Seccion>
+      </section>
     </div>
   );
 }

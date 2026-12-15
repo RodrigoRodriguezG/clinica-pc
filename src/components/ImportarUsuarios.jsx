@@ -164,7 +164,7 @@ export default function ImportarUsuarios({ onCerrar }) {
                     <th className="px-3 py-2 font-semibold">Estado</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200">
+                <tbody className="divide-y divide-slate-100">
                   {filas.map((f) => (
                     <tr key={f.fila}>
                       <td className="px-3 py-2 tabular-nums text-slate-500">

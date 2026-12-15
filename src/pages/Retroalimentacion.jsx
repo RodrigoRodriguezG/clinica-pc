@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useApp } from "../store.jsx";
-import { nombreClinica } from "../lib/clinicas.js";
+import { nombreClinica, nombreClinicaEnTabla } from "../lib/clinicas.js";
 import {
   alcanceTodas,
   clinicasPermitidas,
@@ -8,20 +8,22 @@ import {
 } from "../lib/sedes.js";
 import { ESTADO_ENTREGADO } from "../constantes.js";
 import { notaPromedio, porcentaje } from "../lib/encuestas.js";
+import { formatearFecha, fechaLocal } from "../lib/fechas.js";
+import { fichasVisibles } from "../lib/fichas.js";
+import { ordenarFilas } from "../lib/orden.js";
+import { useParametrosUrl } from "../lib/useParametrosUrl.js";
 import BarraFiltros from "../components/ui/BarraFiltros.jsx";
 import Campo from "../components/ui/Campo.jsx";
 import Encabezado from "../components/ui/Encabezado.jsx";
 import EstadoVacio from "../components/ui/EstadoVacio.jsx";
 import Insignia from "../components/ui/Insignia.jsx";
 import Seccion from "../components/ui/Seccion.jsx";
+import Tabla, { DatoSecundario } from "../components/ui/Tabla.jsx";
 import Tarjeta from "../components/ui/Tarjeta.jsx";
 import { IconoEstrella } from "../components/ui/iconos.jsx";
 
-const fechaHora = (iso) =>
-  new Date(iso).toLocaleString("es-CL", {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
+const hora = (iso) =>
+  new Date(iso).toLocaleTimeString("es-CL", { timeStyle: "short" });
 
 function Dato({ etiqueta, valor }) {
   return (
@@ -34,13 +36,122 @@ function Dato({ etiqueta, valor }) {
   );
 }
 
+function Conformidad({ conforme }) {
+  return (
+    <Insignia tono={conforme ? "exito" : "aviso"}>
+      {conforme ? "Conforme" : "Con reparos"}
+    </Insignia>
+  );
+}
+
+const COLUMNAS = [
+  {
+    id: "fecha",
+    titulo: "Fecha",
+    desde: "md",
+    className: "whitespace-nowrap tabular-nums",
+    valor: (f) => f.respuesta.fecha,
+    celda: (f) => (
+      <>
+        {formatearFecha(fechaLocal(f.respuesta.fecha))}
+        <DatoSecundario>{hora(f.respuesta.fecha)}</DatoSecundario>
+      </>
+    ),
+  },
+  {
+    id: "ficha",
+    titulo: "Ficha",
+    principal: true,
+    valor: (f) => f.numero,
+    celda: (f) => (
+      <>
+        {f.enlace ? (
+          <Link
+            to={f.enlace}
+            state={{ volver: f.volver }}
+            className="whitespace-nowrap text-inacap-oscuro underline decoration-inacap/40 underline-offset-2 hover:decoration-inacap"
+          >
+            {f.numero}
+          </Link>
+        ) : (
+          <span className="whitespace-nowrap">{f.numero}</span>
+        )}
+        <DatoSecundario hasta="lg">{f.equipo}</DatoSecundario>
+        <DatoSecundario hasta="xl">{f.clinica}</DatoSecundario>
+        <DatoSecundario hasta="md">
+          {formatearFecha(fechaLocal(f.respuesta.fecha))},{" "}
+          {hora(f.respuesta.fecha)}
+        </DatoSecundario>
+        {f.respuesta.comentario && (
+          <DatoSecundario hasta="md" className="text-slate-800">
+            “{f.respuesta.comentario}”
+          </DatoSecundario>
+        )}
+      </>
+    ),
+  },
+  {
+    id: "equipo",
+    titulo: "Equipo",
+    desde: "lg",
+    valor: (f) => f.equipo,
+    celda: (f) => f.equipo,
+  },
+  {
+    id: "clinica",
+    titulo: "Clínica",
+    desde: "xl",
+    valor: (f) => f.clinica,
+    celda: (f) => f.clinica,
+  },
+  {
+    id: "nota",
+    titulo: "Nota",
+    className: "whitespace-nowrap tabular-nums",
+    valor: (f) => f.respuesta.nota,
+    celda: (f) => (
+      <>
+        <span className="font-semibold text-slate-900">
+          {f.respuesta.nota}/5
+        </span>
+        <DatoSecundario hasta="md">
+          <Conformidad conforme={f.respuesta.conforme} />
+        </DatoSecundario>
+      </>
+    ),
+  },
+  {
+    id: "conformidad",
+    titulo: "Conformidad",
+    desde: "md",
+    valor: (f) => (f.respuesta.conforme ? "Conforme" : "Con reparos"),
+    celda: (f) => <Conformidad conforme={f.respuesta.conforme} />,
+  },
+  {
+    id: "comentario",
+    titulo: "Comentario",
+    desde: "md",
+    className: "min-w-48",
+    celda: (f) =>
+      f.respuesta.comentario ? (
+        `“${f.respuesta.comentario}”`
+      ) : (
+        <span className="text-slate-500">Sin comentario</span>
+      ),
+  },
+];
+
 // Respuestas de la encuesta de satisfacción (RF-10)
 export default function Retroalimentacion() {
   const { datos, usuario } = useApp();
   // Con el permiso de su sede solo aparecen las clínicas de esa sede
   const clinicas = clinicasPermitidas(datos, usuario, "retro");
   const todas = alcanceTodas(usuario, "retro");
-  const [clinicaId, setClinicaId] = useState("");
+  const [{ clinicaId, orden }, cambiar] = useParametrosUrl({
+    clinicaId: "",
+    orden: "",
+  });
+  const { pathname, search } = useLocation();
   const ids = clinicas
     .filter((c) => !clinicaId || c.id === clinicaId)
     .map((c) => c.id);
@@ -58,6 +169,23 @@ export default function Retroalimentacion() {
   );
   const tasa = porcentaje(respuestas.length, entregadas);
 
+  // El número de ficha enlaza al detalle solo si el usuario puede verla
+  const idsVisibles = new Set(fichasVisibles(datos, usuario).map((f) => f.id));
+  const filas = respuestas.map((r) => {
+    const ficha = fichas.find((f) => f.id === r.fichaId);
+    const equipo = datos.equipos.find((e) => e.id === ficha.equipoId);
+    return {
+      respuesta: r,
+      numero: ficha.numero,
+      equipo: [equipo?.numeroEquipo, equipo?.tipo].filter(Boolean).join(" · "),
+      clinica: nombreClinicaEnTabla(
+        clinicas.find((c) => c.id === ficha.clinicaId),
+      ),
+      enlace: idsVisibles.has(ficha.id) ? `/fichas/${ficha.id}` : null,
+      volver: pathname + search,
+    };
+  });
+
   return (
     <div className="space-y-6">
       <Encabezado
@@ -66,14 +194,16 @@ export default function Retroalimentacion() {
       />
 
       <BarraFiltros
+        compacta
         hayFiltros={Boolean(clinicaId)}
-        onLimpiar={() => setClinicaId("")}
+        onLimpiar={() => cambiar({ clinicaId: "" })}
       >
         <Campo
           as="select"
-          etiqueta="Clínica"
+          etiqueta="Filtrar por clínica"
+          etiquetaOculta
           value={clinicaId}
-          onChange={(e) => setClinicaId(e.target.value)}
+          onChange={(e) => cambiar({ clinicaId: e.target.value })}
         >
           <option value="">
             {todas
@@ -116,46 +246,14 @@ export default function Retroalimentacion() {
             }
           />
         ) : (
-          <ul className="space-y-3">
-            {respuestas.map((r) => {
-              const ficha = datos.fichas.find((f) => f.id === r.fichaId);
-              const equipo = datos.equipos.find(
-                (e) => e.id === ficha?.equipoId,
-              );
-              const clinica = datos.clinicas.find(
-                (c) => c.id === ficha?.clinicaId,
-              );
-              return (
-                <li key={r.id}>
-                  <Tarjeta className="space-y-2 p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="font-semibold text-slate-900">
-                        {ficha?.numero} · {equipo?.numeroEquipo} ·{" "}
-                        {equipo?.tipo}
-                      </p>
-                      <div className="flex items-center gap-2">
-                        <Insignia tono="blanco" punto={false}>
-                          Nota {r.nota}/5
-                        </Insignia>
-                        <Insignia tono={r.conforme ? "exito" : "aviso"}>
-                          {r.conforme ? "Conforme" : "Con reparos"}
-                        </Insignia>
-                      </div>
-                    </div>
-                    <p className="text-xs text-slate-500">
-                      {clinica && `${nombreClinica(clinica)} · `}
-                      {fechaHora(r.fecha)}
-                    </p>
-                    {r.comentario && (
-                      <p className="text-sm leading-relaxed text-slate-700">
-                        “{r.comentario}”
-                      </p>
-                    )}
-                  </Tarjeta>
-                </li>
-              );
-            })}
-          </ul>
+          <Tabla
+            titulo="Respuestas de la encuesta"
+            columnas={COLUMNAS}
+            filas={ordenarFilas(filas, COLUMNAS, orden)}
+            claveFila={(f) => f.respuesta.id}
+            orden={orden}
+            onOrdenar={(v) => cambiar({ orden: v })}
+          />
         )}
       </Seccion>
     </div>

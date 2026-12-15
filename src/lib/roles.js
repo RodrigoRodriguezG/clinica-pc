@@ -14,6 +14,12 @@ export const permisosDeRol = (datos, id) => [
 export const usuariosConRol = (datos, id) =>
   datos.usuarios.filter((u) => u.rol === id);
 
+// Agrega el permiso a la lista, o lo quita si ya estaba
+export const alternarPermiso = (permisos, permiso) =>
+  permisos.includes(permiso)
+    ? permisos.filter((p) => p !== permiso)
+    : [...permisos, permiso];
+
 // ¿Este permiso está bloqueado en este rol? (el Administrador no puede perder los fijos)
 export const permisoFijo = (rolId, permiso) =>
   rolId === ROLES.ADMIN && PERMISOS_FIJOS_ADMIN.includes(permiso);

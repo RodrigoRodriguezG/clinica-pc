@@ -1,27 +1,30 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useApp } from "../store.jsx";
-import { ETIQUETA_PERMISO, PERMISOS, ROLES, SEDES } from "../constantes.js";
+import { ETIQUETA_PERMISO, ROLES, SEDES } from "../constantes.js";
+import { ordenarFilas } from "../lib/orden.js";
 import { nombreRol, permisosDeRol } from "../lib/roles.js";
 import { normalizar } from "../lib/texto.js";
-import { aplicarRol, motivoBloqueoCambioRol } from "../lib/usuarios.js";
+import { alternarActivo } from "../lib/usuarios.js";
+import { useParametrosUrl } from "../lib/useParametrosUrl.js";
 import ImportarUsuarios from "../components/ImportarUsuarios.jsx";
+import ConfirmarBaja from "../components/ConfirmarBaja.jsx";
+import OpcionesSede from "../components/OpcionesSede.jsx";
 import Alerta from "../components/ui/Alerta.jsx";
 import Boton from "../components/ui/Boton.jsx";
 import Campo from "../components/ui/Campo.jsx";
 import Encabezado from "../components/ui/Encabezado.jsx";
 import EstadoVacio from "../components/ui/EstadoVacio.jsx";
 import Insignia from "../components/ui/Insignia.jsx";
-import Tarjeta from "../components/ui/Tarjeta.jsx";
-import Seccion from "../components/ui/Seccion.jsx";
+import Tabla, { DatoSecundario } from "../components/ui/Tabla.jsx";
+import Total from "../components/ui/Total.jsx";
 import BarraFiltros from "../components/ui/BarraFiltros.jsx";
 import Chips from "../components/ui/Chips.jsx";
 import Paso from "../components/ui/Paso.jsx";
 import PanelCreacion, {
   PieAcciones,
 } from "../components/ui/PanelCreacion.jsx";
-import { cx } from "../components/ui/cx.js";
 import {
-  IconoChevronAbajo,
   IconoDocumento,
   IconoInscripcion,
   IconoMas,
@@ -36,47 +39,97 @@ const FORMULARIO_VACIO = {
   sede: "",
 };
 
-// Opciones de sede: "" = sin sede (por ejemplo, quien ve todas las sedes)
-const OpcionesSede = () => (
-  <>
-    <option value="">Sin sede</option>
-    {SEDES.map((s) => (
-      <option key={s} value={s}>
-        {s}
-      </option>
-    ))}
-  </>
-);
 const POR_PAGINA = 20;
+const TOTAL_PERMISOS = Object.keys(ETIQUETA_PERMISO).length;
+
+const FILTROS_INICIALES = {
+  texto: "",
+  rol: "",
+  estado: "",
+  limite: String(POR_PAGINA),
+  orden: "",
+};
+
+const columnasUsuarios = (datos, yo) => [
+  {
+    id: "nombre",
+    titulo: "Nombre",
+    principal: true,
+    valor: (u) => u.nombre,
+    celda: (u) => (
+      <>
+        {u.nombre}
+        {u.id === yo.id && (
+          <span className="font-normal text-slate-500"> (tú)</span>
+        )}
+        <DatoSecundario>{u.correo}</DatoSecundario>
+        <DatoSecundario hasta="md">
+          {nombreRol(datos, u.rol)}
+        </DatoSecundario>
+        <DatoSecundario hasta="lg">{u.sede || "Sin sede"}</DatoSecundario>
+      </>
+    ),
+  },
+  {
+    id: "rol",
+    titulo: "Rol",
+    desde: "md",
+    valor: (u) => nombreRol(datos, u.rol),
+    celda: (u) => nombreRol(datos, u.rol),
+  },
+  {
+    id: "sede",
+    titulo: "Sede",
+    desde: "lg",
+    valor: (u) => u.sede,
+    celda: (u) => u.sede || <span className="text-slate-500">Sin sede</span>,
+  },
+  {
+    id: "permisos",
+    titulo: "Permisos",
+    desde: "xl",
+    className: "whitespace-nowrap tabular-nums",
+    valor: (u) => u.permisos.length,
+    celda: (u) => `${u.permisos.length} de ${TOTAL_PERMISOS}`,
+  },
+  {
+    id: "estado",
+    titulo: "Estado",
+    valor: (u) => (u.activo ? "Activo" : "Inactivo"),
+    celda: (u) => (
+      <Insignia tono={u.activo ? "exito" : "neutral"}>
+        {u.activo ? "Activo" : "Inactivo"}
+      </Insignia>
+    ),
+  },
+];
 
 export default function Usuarios() {
   const { datos, actualizar, usuario: yo } = useApp();
   const [form, setForm] = useState(FORMULARIO_VACIO);
   const [error, setError] = useState("");
-  const [filtro, setFiltro] = useState("");
-  const [filtroRol, setFiltroRol] = useState("");
-  const [filtroEstado, setFiltroEstado] = useState("");
-  const [limite, setLimite] = useState(POR_PAGINA);
-  const [cambioRol, setCambioRol] = useState(null); // { id, rol } pendiente de confirmar
+  const [filtros, cambiarUrl] = useParametrosUrl(FILTROS_INICIALES);
+  const [idBaja, setIdBaja] = useState(null); // baja por confirmar
+  const usuarioBaja = datos.usuarios.find((u) => u.id === idBaja);
   // Solo visual: panel desplegado ("crear", "importar" o ninguno)
   const [panel, setPanel] = useState(null);
 
   // Al cambiar un filtro se vuelve a la primera página
-  const conFiltro = (setter) => (valor) => {
-    setter(valor);
-    setLimite(POR_PAGINA);
+  const filtrar = (cambios) => {
+    cambiarUrl({ ...cambios, limite: FILTROS_INICIALES.limite });
+    setIdBaja(null); // la fila podría dejar de verse
   };
 
   const opcionesRol = [...datos.roles].sort((a, b) =>
     a.nombre.localeCompare(b.nombre),
   );
 
-  const busqueda = normalizar(filtro.trim());
+  const busqueda = normalizar(filtros.texto.trim());
   const usuariosFiltrados = datos.usuarios
     .filter((u) => {
-      if (filtroRol && u.rol !== filtroRol) return false;
-      if (filtroEstado === "activos" && !u.activo) return false;
-      if (filtroEstado === "inactivos" && u.activo) return false;
+      if (filtros.rol && u.rol !== filtros.rol) return false;
+      if (filtros.estado === "activos" && !u.activo) return false;
+      if (filtros.estado === "inactivos" && u.activo) return false;
       if (!busqueda) return true;
       return (
         normalizar(u.nombre).includes(busqueda) ||
@@ -90,15 +143,19 @@ export default function Usuarios() {
         a.nombre.localeCompare(b.nombre),
     );
 
-  const usuariosMostrados = usuariosFiltrados.slice(0, limite);
-  const hayFiltros = Boolean(filtro.trim() || filtroRol || filtroEstado);
+  const columnas = columnasUsuarios(datos, yo);
+  const limite = Number(filtros.limite) || POR_PAGINA;
+  // Se ordena antes de cortar, para que el orden considere a todos
+  const usuariosMostrados = ordenarFilas(
+    usuariosFiltrados,
+    columnas,
+    filtros.orden,
+  ).slice(0, limite);
+  const hayFiltros = Boolean(
+    filtros.texto.trim() || filtros.rol || filtros.estado,
+  );
 
-  const limpiarFiltros = () => {
-    setFiltro("");
-    setFiltroRol("");
-    setFiltroEstado("");
-    setLimite(POR_PAGINA);
-  };
+  const limpiarFiltros = () => filtrar({ texto: "", rol: "", estado: "" });
 
   // Actualiza un solo campo del formulario sin perder los demás
   const cambiar = (campo) => (e) =>
@@ -133,61 +190,23 @@ export default function Usuarios() {
     setPanel(null);
   };
 
-  // Activa o desactiva un permiso de un usuario
-  const alternarPermiso = (id, permiso) =>
-    actualizar((d) => ({
-      ...d,
-      usuarios: d.usuarios.map((u) => {
-        if (u.id !== id) return u;
-        const tiene = u.permisos.includes(permiso);
-        return {
-          ...u,
-          permisos: tiene
-            ? u.permisos.filter((p) => p !== permiso)
-            : [...u.permisos, permiso],
-        };
-      }),
-    }));
-
-  // La sede define qué clínicas ve con los permisos "de su sede"
-  const cambiarSede = (id, sede) =>
-    actualizar((d) => ({
-      ...d,
-      usuarios: d.usuarios.map((u) => (u.id === id ? { ...u, sede } : u)),
-    }));
-
-  // Dar de baja o reactivar (no se borra: se conserva el historial)
-  const alternarActivo = (id) =>
-    actualizar((d) => ({
-      ...d,
-      usuarios: d.usuarios.map((u) =>
-        u.id === id ? { ...u, activo: !u.activo } : u,
-      ),
-    }));
-
-  // Cambio de rol con confirmación; se vuelve a validar al aplicarlo
-  const confirmarRol = () => {
-    const u = datos.usuarios.find((x) => x.id === cambioRol.id);
-    if (!u || motivoBloqueoCambioRol(datos, u, yo)) return setCambioRol(null);
-    actualizar((d) => ({
-      ...d,
-      usuarios: d.usuarios.map((x) =>
-        x.id === u.id ? aplicarRol(d, x, cambioRol.rol) : x,
-      ),
-    }));
-    setCambioRol(null);
-  };
-
   const cerrarPanel = () => {
     setPanel(null);
     setError("");
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <Encabezado
         titulo="Usuarios y permisos"
-        descripcion="Cuentas del equipo, con su rol, sede y permisos."
+        descripcion={
+          <Total
+            visibles={usuariosFiltrados.length}
+            total={datos.usuarios.length}
+            uno="usuario"
+            varios="usuarios"
+          />
+        }
         acciones={
           <>
             <Boton
@@ -307,18 +326,16 @@ export default function Usuarios() {
 
       {panel === "importar" && <ImportarUsuarios onCerrar={cerrarPanel} />}
 
-      <Seccion
-        titulo="Usuarios registrados"
-        contador={`${usuariosFiltrados.length} de ${datos.usuarios.length}`}
-      >
+      <section aria-label="Usuarios registrados" className="space-y-4">
         <BarraFiltros
+          compacta
           hayFiltros={hayFiltros}
           onLimpiar={limpiarFiltros}
           chips={
             <Chips
               etiqueta="Filtrar por estado"
-              valor={filtroEstado}
-              onChange={conFiltro(setFiltroEstado)}
+              valor={filtros.estado}
+              onChange={(estado) => filtrar({ estado })}
               opciones={[
                 { valor: "", texto: "Todos" },
                 { valor: "activos", texto: "Activos" },
@@ -329,17 +346,19 @@ export default function Usuarios() {
         >
           <Campo
             etiqueta="Buscar usuario"
+            etiquetaOculta
             type="search"
             placeholder="Nombre o correo"
-            value={filtro}
-            onChange={(e) => conFiltro(setFiltro)(e.target.value)}
+            value={filtros.texto}
+            onChange={(e) => filtrar({ texto: e.target.value })}
             autoComplete="off"
           />
           <Campo
             as="select"
             etiqueta="Rol"
-            value={filtroRol}
-            onChange={(e) => conFiltro(setFiltroRol)(e.target.value)}
+            etiquetaOculta
+            value={filtros.rol}
+            onChange={(e) => filtrar({ rol: e.target.value })}
           >
             <option value="">Todos los roles</option>
             {opcionesRol.map((r) => (
@@ -369,186 +388,66 @@ export default function Usuarios() {
           />
         ) : (
           <div className="space-y-3">
-            {usuariosMostrados.map((u) => {
-              const esYo = u.id === yo.id;
-              const bloqueoRol = motivoBloqueoCambioRol(datos, u, yo);
-              const pendiente = cambioRol?.id === u.id ? cambioRol : null;
-              const permisosActivos = u.permisos.length;
-
-              return (
-                <Tarjeta
-                  key={u.id}
-                  className={cx(!u.activo && "bg-slate-50")}
-                >
-                  {/* Identidad y acción principal */}
-                  <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-                    <div
-                      className={cx(
-                        "flex min-w-0 items-center gap-3",
-                        !u.activo && "opacity-70",
-                      )}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600"
-                      >
-                        <IconoUsuarios className="h-5 w-5" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-inacap">
-                          {nombreRol(datos, u.rol)}
-                        </p>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                          <h3 className="font-semibold text-slate-900">
-                            {u.nombre}{" "}
-                            {esYo && (
-                              <span className="font-normal text-slate-500">
-                                (tú)
-                              </span>
-                            )}
-                          </h3>
-                          <Insignia tono={u.activo ? "exito" : "neutral"}>
-                            {u.activo ? "Activo" : "Inactivo"}
-                          </Insignia>
-                        </div>
-                        <p className="break-all text-sm text-slate-600">
-                          {u.correo}
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {u.sede || "Sin sede asignada"}
-                        </p>
-                      </div>
-                    </div>
-                    {!esYo && (
-                      <Boton
-                        variante={u.activo ? "peligro-enlace" : "secundario"}
-                        onClick={() => alternarActivo(u.id)}
-                        className="self-start sm:self-auto"
-                      >
-                        {u.activo ? "Dar de baja" : "Reactivar"}
-                      </Boton>
-                    )}
-                  </div>
-
-                  {/* Rol y permisos */}
-                  <div className="grid gap-4 border-t border-slate-100 px-4 py-4 sm:grid-cols-[16rem_minmax(0,1fr)] sm:items-start sm:px-5">
-                    <div className="space-y-3">
-                    <Campo
-                      as="select"
-                      etiqueta="Rol"
-                      value={pendiente ? pendiente.rol : u.rol}
-                      disabled={Boolean(bloqueoRol)}
-                      ayuda={bloqueoRol ?? undefined}
-                      onChange={(e) =>
-                        e.target.value === u.rol
-                          ? setCambioRol(null)
-                          : setCambioRol({ id: u.id, rol: e.target.value })
+            {usuarioBaja && (
+              <ConfirmarBaja
+                key={usuarioBaja.id}
+                usuario={usuarioBaja}
+                onConfirmar={() => {
+                  actualizar((d) => alternarActivo(d, usuarioBaja.id));
+                  setIdBaja(null);
+                }}
+                onCancelar={() => setIdBaja(null)}
+              />
+            )}
+            <Tabla
+              titulo="Usuarios registrados"
+              columnas={columnas}
+              filas={usuariosMostrados}
+              orden={filtros.orden}
+              onOrdenar={(orden) => cambiarUrl({ orden })}
+              enlaceFila={(u) => `/usuarios/${u.id}`}
+              claseFila={(u) =>
+                !u.activo && "bg-slate-50 not-hover:[&_th]:text-slate-600"
+              }
+              acciones={(u, state) => (
+                <>
+                  <Boton
+                    as={Link}
+                    to={`/usuarios/${u.id}`}
+                    state={state}
+                    variante="secundario"
+                    tamano="sm"
+                    aria-label={`Editar a ${u.nombre}`}
+                  >
+                    Editar
+                  </Boton>
+                  {u.id !== yo.id && (
+                    <Boton
+                      variante={u.activo ? "contorno" : "secundario"}
+                      tamano="sm"
+                      onClick={() =>
+                        u.activo
+                          ? setIdBaja(u.id)
+                          : actualizar((d) => alternarActivo(d, u.id))
                       }
+                      aria-label={`${u.activo ? "Dar de baja" : "Reactivar"} a ${u.nombre}`}
+                      // Mismo ancho en ambos estados: "Editar" no se corre
+                      className="min-w-28"
                     >
-                      {opcionesRol.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.nombre}
-                        </option>
-                      ))}
-                    </Campo>
-                    <Campo
-                      as="select"
-                      etiqueta="Sede"
-                      value={u.sede ?? ""}
-                      onChange={(e) => cambiarSede(u.id, e.target.value)}
-                    >
-                      <OpcionesSede />
-                    </Campo>
-                    </div>
-
-                    {/* Permisos, plegados para que la lista sea manejable */}
-                    <details className="group rounded-control border border-slate-200 sm:mt-[1.625rem]">
-                      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-control px-3 py-2.5 text-sm font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
-                        <span>
-                          Permisos{" "}
-                          <span className="font-normal tabular-nums text-slate-500">
-                            · {permisosActivos} de{" "}
-                            {Object.keys(ETIQUETA_PERMISO).length} activos
-                          </span>
-                        </span>
-                        <IconoChevronAbajo className="h-4 w-4 shrink-0 transition-transform duration-150 group-open:rotate-180" />
-                      </summary>
-                      <div className="grid gap-1 border-t border-slate-200 p-2 sm:grid-cols-2">
-                        {Object.entries(ETIQUETA_PERMISO).map(
-                          ([permiso, etiqueta]) => {
-                            const deshabilitado =
-                              esYo &&
-                              (permiso === PERMISOS.GESTIONAR_USUARIOS ||
-                                permiso === PERMISOS.GESTIONAR_ROLES);
-                            return (
-                              <label
-                                key={permiso}
-                                className={cx(
-                                  "flex min-h-11 items-center gap-3 rounded-md px-2 py-2 text-sm transition-colors duration-150",
-                                  deshabilitado
-                                    ? "cursor-not-allowed opacity-60"
-                                    : "cursor-pointer hover:bg-slate-50",
-                                )}
-                                title={
-                                  deshabilitado
-                                    ? "No puedes quitarte este permiso"
-                                    : undefined
-                                }
-                              >
-                                <input
-                                  type="checkbox"
-                                  className="h-4 w-4 shrink-0"
-                                  checked={u.permisos.includes(permiso)}
-                                  onChange={() =>
-                                    alternarPermiso(u.id, permiso)
-                                  }
-                                  disabled={deshabilitado}
-                                  aria-label={`${etiqueta} de ${u.nombre}`}
-                                />
-                                {etiqueta}
-                              </label>
-                            );
-                          },
-                        )}
-                      </div>
-                    </details>
-
-                    {pendiente && (
-                      <Alerta
-                        variante="aviso"
-                        role="alert"
-                        titulo="Confirmar cambio de rol"
-                        className="sm:col-span-2"
-                        acciones={
-                          <>
-                            <Boton tamano="sm" onClick={confirmarRol}>
-                              Sí, cambiar rol
-                            </Boton>
-                            <Boton
-                              variante="secundario"
-                              tamano="sm"
-                              onClick={() => setCambioRol(null)}
-                            >
-                              Cancelar
-                            </Boton>
-                          </>
-                        }
-                      >
-                        ¿Cambiar a {u.nombre} de {nombreRol(datos, u.rol)} a{" "}
-                        <strong>{nombreRol(datos, pendiente.rol)}</strong>? Sus
-                        permisos se reemplazarán por los del nuevo rol.
-                      </Alerta>
-                    )}
-                  </div>
-                </Tarjeta>
-              );
-            })}
+                      {u.activo ? "Dar de baja" : "Reactivar"}
+                    </Boton>
+                  )}
+                </>
+              )}
+            />
 
             {usuariosFiltrados.length > usuariosMostrados.length && (
               <div className="pt-2 text-center">
                 <Boton
                   variante="secundario"
-                  onClick={() => setLimite(limite + POR_PAGINA)}
+                  onClick={() =>
+                    cambiarUrl({ limite: String(limite + POR_PAGINA) })
+                  }
                 >
                   Mostrar más (
                   {usuariosFiltrados.length - usuariosMostrados.length}{" "}
@@ -558,7 +457,7 @@ export default function Usuarios() {
             )}
           </div>
         )}
-      </Seccion>
+      </section>
     </div>
   );
 }

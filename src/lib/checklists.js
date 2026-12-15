@@ -1,4 +1,4 @@
-import { SERVICIOS, plantillasBaseDe } from "../constantes.js";
+import { NO_APLICA, SERVICIOS, plantillasBaseDe } from "../constantes.js";
 import { normalizar } from "./texto.js";
 
 // Cada checklist pertenece a una clínica y representa un servicio: los
@@ -96,3 +96,10 @@ export const seccionesChecklist = (ficha) =>
   }));
 
 export const textoServicios = (ficha) => (ficha.servicios ?? []).join(", ");
+
+// Resultado de un ítem. Se guarda en "ok": true = correcto, false = con falla,
+// "na" = no aplica, null = pendiente. En la interfaz se usan las claves
+export const RESULTADO = { ok: true, falla: false, na: NO_APLICA };
+
+export const claveResultado = (ok) =>
+  Object.keys(RESULTADO).find((clave) => RESULTADO[clave] === ok) ?? null;

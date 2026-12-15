@@ -9,6 +9,14 @@ export const aplicarRol = (datos, usuario, rol) => ({
   permisos: permisosDeRol(datos, rol),
 });
 
+// Dar de baja o reactivar (no se borra: se conserva el historial)
+export const alternarActivo = (datos, usuarioId) => ({
+  ...datos,
+  usuarios: datos.usuarios.map((u) =>
+    u.id === usuarioId ? { ...u, activo: !u.activo } : u,
+  ),
+});
+
 // Motivo por el que no se puede cambiar el rol de alguien (null si se puede)
 export function motivoBloqueoCambioRol(datos, usuario, yo) {
   if (usuario.id === yo.id) return "No puedes cambiar tu propio rol.";

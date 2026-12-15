@@ -1,77 +1,34 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useApp } from "../store.jsx";
 import { ETIQUETA_PERMISO } from "../constantes.js";
+import { ordenarFilas } from "../lib/orden.js";
 import {
+  alternarPermiso,
   crearRol,
   eliminarRol,
-  guardarRol,
   motivoBloqueoEliminar,
-  permisoFijo,
   usuariosConRol,
   validarNombreRol,
 } from "../lib/roles.js";
+import { normalizar } from "../lib/texto.js";
+import { useParametrosUrl } from "../lib/useParametrosUrl.js";
+import CasillasPermisos from "../components/CasillasPermisos.jsx";
 import Alerta from "../components/ui/Alerta.jsx";
+import BarraFiltros from "../components/ui/BarraFiltros.jsx";
 import Boton from "../components/ui/Boton.jsx";
 import Campo from "../components/ui/Campo.jsx";
 import Encabezado from "../components/ui/Encabezado.jsx";
-import Tarjeta from "../components/ui/Tarjeta.jsx";
-import Seccion from "../components/ui/Seccion.jsx";
+import EstadoVacio from "../components/ui/EstadoVacio.jsx";
+import Total from "../components/ui/Total.jsx";
 import Paso from "../components/ui/Paso.jsx";
 import PanelCreacion, {
   PieAcciones,
 } from "../components/ui/PanelCreacion.jsx";
-import { cx } from "../components/ui/cx.js";
-import {
-  IconoBasura,
-  IconoChevronAbajo,
-  IconoEscudo,
-  IconoMas,
-} from "../components/ui/iconos.jsx";
+import Tabla, { DatoSecundario } from "../components/ui/Tabla.jsx";
+import { IconoEscudo, IconoMas } from "../components/ui/iconos.jsx";
 
 const TOTAL_PERMISOS = Object.keys(ETIQUETA_PERMISO).length;
-
-const mismosPermisos = (a, b) =>
-  a.length === b.length && a.every((p) => b.includes(p));
-
-// Casillas de todos los permisos; los fijos del rol quedan marcados y bloqueados
-function CasillasPermisos({ rolId = null, permisos, onAlternar, nombreRol }) {
-  return (
-    <div className="grid gap-1 sm:grid-cols-2">
-      {Object.entries(ETIQUETA_PERMISO).map(([permiso, etiqueta]) => {
-        const fijo = rolId !== null && permisoFijo(rolId, permiso);
-        return (
-          <label
-            key={permiso}
-            className={cx(
-              "flex min-h-11 items-center gap-3 rounded-md px-2 py-2 text-sm transition-colors duration-150",
-              fijo
-                ? "cursor-not-allowed opacity-60"
-                : "cursor-pointer hover:bg-slate-50",
-            )}
-            title={
-              fijo ? "El administrador siempre conserva este permiso" : undefined
-            }
-          >
-            <input
-              type="checkbox"
-              className="h-4 w-4 shrink-0"
-              checked={fijo || permisos.includes(permiso)}
-              onChange={() => onAlternar(permiso)}
-              disabled={fijo}
-              aria-label={`${etiqueta}${nombreRol ? ` en ${nombreRol}` : ""}`}
-            />
-            {etiqueta}
-          </label>
-        );
-      })}
-    </div>
-  );
-}
-
-const alternar = (lista, permiso) =>
-  lista.includes(permiso)
-    ? lista.filter((p) => p !== permiso)
-    : [...lista, permiso];
 
 function NuevoRol({ onCerrar }) {
   const { datos, actualizar } = useApp();
@@ -140,7 +97,7 @@ function NuevoRol({ onCerrar }) {
           <div className="rounded-control border border-slate-200 p-2">
             <CasillasPermisos
               permisos={permisos}
-              onAlternar={(p) => setPermisos(alternar(permisos, p))}
+              onAlternar={(p) => setPermisos(alternarPermiso(permisos, p))}
             />
           </div>
         </Paso>
@@ -162,188 +119,83 @@ function NuevoRol({ onCerrar }) {
   );
 }
 
-function TarjetaRol({ rol }) {
-  const { datos, actualizar, usuario: yo } = useApp();
-  // Cambios sin guardar; null = igual a lo guardado
-  const [borrador, setBorrador] = useState(null);
-  const nombre = borrador?.nombre ?? rol.nombre;
-  const permisos = borrador?.permisos ?? rol.permisos;
-  const setNombre = (valor) => setBorrador({ nombre: valor, permisos });
-  const setPermisos = (lista) => setBorrador({ nombre, permisos: lista });
-  const [aplicar, setAplicar] = useState(true);
-  const [error, setError] = useState("");
-  const [confirmarBorrar, setConfirmarBorrar] = useState(false);
-
-  const usuarios = usuariosConRol(datos, rol.id);
-  const bloqueoBorrar = motivoBloqueoEliminar(datos, rol);
-  const hayCambios =
-    nombre.trim() !== rol.nombre || !mismosPermisos(permisos, rol.permisos);
-
-  const descartar = () => {
-    setBorrador(null);
-    setAplicar(true);
-    setError("");
-  };
-
-  const guardar = () => {
-    const motivo = validarNombreRol(datos, nombre, rol.id);
-    if (motivo) return setError(motivo);
-    setError("");
-    actualizar((d) =>
-      guardarRol(d, rol.id, { nombre, permisos }, aplicar, yo.id),
-    );
-    descartar();
-  };
-
-  const borrar = () => {
-    if (motivoBloqueoEliminar(datos, rol)) return setConfirmarBorrar(false);
-    actualizar((d) => eliminarRol(d, rol.id));
-  };
-
-  return (
-    <Tarjeta>
-      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-        <div className="flex min-w-0 items-center gap-3">
-          <span
-            aria-hidden="true"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600"
-          >
-            <IconoEscudo className="h-5 w-5" />
-          </span>
-          <div className="min-w-0">
-            <h3 className="font-semibold text-slate-900">{rol.nombre}</h3>
-            <p className="text-sm tabular-nums text-slate-600">
-              {usuarios.length} {usuarios.length === 1 ? "usuario" : "usuarios"}{" "}
-              · {rol.permisos.length} de {TOTAL_PERMISOS} permisos
-            </p>
-          </div>
-        </div>
-        <Boton
-          variante="peligro-enlace"
-          onClick={() => setConfirmarBorrar(true)}
-          disabled={Boolean(bloqueoBorrar)}
-          className="self-start sm:self-auto"
-        >
-          <IconoBasura className="h-4 w-4" />
-          Eliminar
-        </Boton>
-      </div>
-
-      {bloqueoBorrar && (
-        <p className="-mt-2 px-4 pb-3 text-xs text-slate-500 sm:px-5">
-          No se puede eliminar: {bloqueoBorrar}
-        </p>
-      )}
-
-      <div className="space-y-4 border-t border-slate-100 px-4 py-4 sm:px-5">
-        {confirmarBorrar && (
-          <Alerta
-            variante="aviso"
-            role="alert"
-            titulo="Eliminar rol"
-            acciones={
-              <>
-                <Boton tamano="sm" variante="peligro" onClick={borrar}>
-                  Sí, eliminar
-                </Boton>
-                <Boton
-                  variante="secundario"
-                  tamano="sm"
-                  onClick={() => setConfirmarBorrar(false)}
-                >
-                  Cancelar
-                </Boton>
-              </>
-            }
-          >
-            ¿Eliminar el rol <strong>{rol.nombre}</strong>? Esta acción no se
-            puede deshacer.
-          </Alerta>
-        )}
-
-        <details className="group rounded-control border border-slate-200">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-control px-3 py-2.5 text-sm font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
-            Editar nombre y permisos
-            <IconoChevronAbajo className="h-4 w-4 shrink-0 transition-transform duration-150 group-open:rotate-180" />
-          </summary>
-          <div className="space-y-3 border-t border-slate-200 p-2">
-            <Campo
-              etiqueta="Nombre del rol"
-              value={nombre}
-              onChange={(e) => setNombre(e.target.value)}
-              autoComplete="off"
-              className="px-2 pt-2 sm:max-w-sm"
-            />
-            <CasillasPermisos
-              rolId={rol.id}
-              permisos={permisos}
-              nombreRol={rol.nombre}
-              onAlternar={(p) => setPermisos(alternar(permisos, p))}
-            />
-          </div>
-        </details>
-
-        {error && (
-          <Alerta variante="error" role="alert">
-            {error}
-          </Alerta>
-        )}
-
-        {hayCambios && (
-          <Alerta
-            variante="info"
-            titulo="Cambios sin guardar"
-            acciones={
-              <>
-                <Boton tamano="sm" onClick={guardar}>
-                  Guardar cambios
-                </Boton>
-                <Boton variante="secundario" tamano="sm" onClick={descartar}>
-                  Descartar
-                </Boton>
-              </>
-            }
-          >
-            {usuarios.length > 0 ? (
-              <label className="mt-1 flex cursor-pointer items-start gap-2">
-                <input
-                  type="checkbox"
-                  className="mt-0.5 h-4 w-4 shrink-0"
-                  checked={aplicar}
-                  onChange={(e) => setAplicar(e.target.checked)}
-                />
-                <span>
-                  Aplicar también a{" "}
-                  {usuarios.length === 1
-                    ? "el usuario"
-                    : `los ${usuarios.length} usuarios`}{" "}
-                  con este rol. Si lo desmarcas, solo cambia para las próximas
-                  asignaciones.
-                </span>
-              </label>
-            ) : (
-              "Nadie tiene este rol todavía; los cambios aplican a las próximas asignaciones."
-            )}
-          </Alerta>
-        )}
-      </div>
-    </Tarjeta>
-  );
-}
+const COLUMNAS = [
+  {
+    id: "rol",
+    titulo: "Rol",
+    principal: true,
+    valor: (f) => f.rol.nombre,
+    celda: (f) => (
+      <>
+        {f.rol.nombre}
+        <DatoSecundario hasta="md">
+          {f.rol.permisos.length} de {TOTAL_PERMISOS} permisos
+        </DatoSecundario>
+      </>
+    ),
+  },
+  {
+    id: "usuarios",
+    titulo: "Usuarios",
+    className: "tabular-nums",
+    valor: (f) => f.usuarios,
+    celda: (f) => f.usuarios,
+  },
+  {
+    id: "permisos",
+    titulo: "Permisos",
+    desde: "md",
+    className: "tabular-nums",
+    valor: (f) => f.rol.permisos.length,
+    celda: (f) => `${f.rol.permisos.length} de ${TOTAL_PERMISOS}`,
+  },
+];
 
 export default function Roles() {
-  const { datos } = useApp();
+  const { datos, actualizar } = useApp();
   const [creando, setCreando] = useState(false);
+  const [idBorrar, setIdBorrar] = useState(null); // por confirmar
+  const rolBorrar = datos.roles.find((r) => r.id === idBorrar);
 
-  const roles = [...datos.roles].sort((a, b) =>
-    a.nombre.localeCompare(b.nombre),
-  );
+  const [{ texto, orden }, cambiar] = useParametrosUrl({
+    texto: "",
+    orden: "",
+  });
+  const buscar = (valor) => {
+    cambiar({ texto: valor });
+    setIdBorrar(null); // el rol podría dejar de verse
+  };
+
+  // Busca en el nombre del rol y en los permisos que incluye
+  const busqueda = normalizar(texto.trim());
+
+  const filas = datos.roles
+    .filter((r) =>
+      [r.nombre, ...r.permisos.map((p) => ETIQUETA_PERMISO[p])].some((t) =>
+        normalizar(t).includes(busqueda),
+      ),
+    )
+    .sort((a, b) => a.nombre.localeCompare(b.nombre))
+    .map((rol) => ({ rol, usuarios: usuariosConRol(datos, rol.id).length }));
+
+  const borrar = () => {
+    if (!motivoBloqueoEliminar(datos, rolBorrar))
+      actualizar((d) => eliminarRol(d, rolBorrar.id));
+    setIdBorrar(null);
+  };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <Encabezado
         titulo="Roles"
-        descripcion="Conjuntos de permisos que se asignan a los usuarios."
+        descripcion={
+          <Total
+            visibles={filas.length}
+            total={datos.roles.length}
+            uno="rol"
+            varios="roles"
+          />
+        }
         acciones={
           <Boton
             onClick={() => setCreando(true)}
@@ -358,13 +210,100 @@ export default function Roles() {
 
       {creando && <NuevoRol onCerrar={() => setCreando(false)} />}
 
-      <Seccion titulo="Roles registrados" contador={roles.length}>
-        <div className="space-y-3">
-          {roles.map((r) => (
-            <TarjetaRol key={r.id} rol={r} />
-          ))}
-        </div>
-      </Seccion>
+      <section aria-label="Roles registrados" className="space-y-4">
+        <BarraFiltros
+          compacta
+          hayFiltros={Boolean(busqueda)}
+          onLimpiar={() => buscar("")}
+        >
+          <Campo
+            etiqueta="Buscar rol"
+            etiquetaOculta
+            type="search"
+            placeholder="Nombre del rol o permiso"
+            value={texto}
+            onChange={(e) => buscar(e.target.value)}
+            autoComplete="off"
+          />
+        </BarraFiltros>
+
+        {rolBorrar && (
+          <Alerta
+            variante="aviso"
+            role="alert"
+            titulo="Eliminar rol"
+            acciones={
+              <>
+                <Boton tamano="sm" variante="peligro" onClick={borrar}>
+                  Sí, eliminar
+                </Boton>
+                <Boton
+                  variante="secundario"
+                  tamano="sm"
+                  onClick={() => setIdBorrar(null)}
+                >
+                  Cancelar
+                </Boton>
+              </>
+            }
+          >
+            ¿Eliminar el rol <strong>{rolBorrar.nombre}</strong>? Esta acción no
+            se puede deshacer.
+          </Alerta>
+        )}
+
+        {filas.length === 0 ? (
+          <EstadoVacio
+            icono={<IconoEscudo className="h-6 w-6" />}
+            titulo="No hay roles que coincidan"
+            descripcion="Prueba con otro nombre o permiso."
+            accion={
+              <Boton variante="secundario" onClick={() => buscar("")}>
+                Limpiar filtros
+              </Boton>
+            }
+          />
+        ) : (
+          <Tabla
+            titulo="Roles registrados"
+            columnas={COLUMNAS}
+            filas={ordenarFilas(filas, COLUMNAS, orden)}
+            claveFila={(f) => f.rol.id}
+            orden={orden}
+            onOrdenar={(v) => cambiar({ orden: v })}
+            enlaceFila={(f) => `/roles/${f.rol.id}`}
+            acciones={({ rol }, state) => {
+              const bloqueo = motivoBloqueoEliminar(datos, rol);
+              return (
+                <>
+                  <Boton
+                    as={Link}
+                    to={`/roles/${rol.id}`}
+                    state={state}
+                    variante="secundario"
+                    tamano="sm"
+                    aria-label={`Editar ${rol.nombre}`}
+                  >
+                    Editar
+                  </Boton>
+                  {/* El motivo va en el span: un botón desactivado no recibe el mouse */}
+                  <span title={bloqueo ?? undefined}>
+                    <Boton
+                      variante="contorno"
+                      tamano="sm"
+                      onClick={() => setIdBorrar(rol.id)}
+                      disabled={Boolean(bloqueo)}
+                      aria-label={`Eliminar ${rol.nombre}`}
+                    >
+                      Eliminar
+                    </Boton>
+                  </span>
+                </>
+              );
+            }}
+          />
+        )}
+      </section>
     </div>
   );
 }
