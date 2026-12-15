@@ -1,15 +1,22 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useApp } from "../store.jsx";
 import { normalizar } from "../lib/texto.js";
 import { formatearFecha, hoyLocal, mananaLocal } from "../lib/fechas.js";
-import { clinicaEsActiva, nombreClinica } from "../lib/clinicas.js";
+import {
+  ESTADOS_CLINICA,
+  anioDeClinica,
+  estadoClinica,
+  nombreClinica,
+} from "../lib/clinicas.js";
+import { useParametrosUrl } from "../lib/useParametrosUrl.js";
 import { plantillasBaseDe, SEDES } from "../constantes.js";
 import {
   alcanceTodas,
   clinicasPermitidas,
   motivoSinClinicas,
 } from "../lib/sedes.js";
+import InsigniaClinica from "../components/InsigniaClinica.jsx";
 import Alerta from "../components/ui/Alerta.jsx";
 import Boton from "../components/ui/Boton.jsx";
 import Campo from "../components/ui/Campo.jsx";
@@ -19,6 +26,7 @@ import Insignia from "../components/ui/Insignia.jsx";
 import TarjetaEnlace from "../components/ui/TarjetaEnlace.jsx";
 import Seccion from "../components/ui/Seccion.jsx";
 import BarraFiltros from "../components/ui/BarraFiltros.jsx";
+import Chips from "../components/ui/Chips.jsx";
 import Paso from "../components/ui/Paso.jsx";
 import PanelCreacion, {
   PieAcciones,
@@ -31,6 +39,14 @@ import {
 } from "../components/ui/iconos.jsx";
 
 const FORMULARIO_VACIO = { nombre: "", sede: "" };
+
+const FILTROS_INICIALES = {
+  texto: "",
+  sede: "",
+  anio: "",
+  dia: "",
+  estado: ESTADOS_CLINICA.ACTIVA,
+};
 
 export default function Clinicas() {
   const { datos, actualizar, usuario } = useApp();
@@ -48,8 +64,8 @@ export default function Clinicas() {
   const [dias, setDias] = useState([]);
   // Por defecto se propone el día siguiente
   const [dia, setDia] = useState(mananaLocal);
-  const [filtro, setFiltro] = useState("");
-  const [filtroFecha, setFiltroFecha] = useState("");
+  const [filtros, filtrar] = useParametrosUrl(FILTROS_INICIALES);
+  const { pathname, search } = useLocation();
   const [error, setError] = useState("");
   // Solo visual: si el panel de creación está desplegado
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
@@ -104,6 +120,7 @@ export default function Clinicas() {
       nombre,
       sede,
       dias, // ya viene ordenado
+      cerrada: false,
     };
     // La clínica parte con su propia copia de los 3 checklists de servicio
     actualizar((d) => ({
@@ -112,6 +129,10 @@ export default function Clinicas() {
       plantillas: [...d.plantillas, ...plantillasBaseDe(nueva.id)],
     }));
 
+    // Que la clínica nueva quede a la vista: si es de un año futuro está
+    // programada y con el filtro inicial no se vería
+    filtrar({ ...FILTROS_INICIALES, estado: estadoClinica(nueva) });
+
     // Limpiar el formulario
     setForm({ ...FORMULARIO_VACIO, sede: sedesPermitidas[0] ?? "" });
     setDias([]);
@@ -119,9 +140,14 @@ export default function Clinicas() {
     setMostrarFormulario(false);
   };
 
-  // Filtro en vivo por nombre o sede, y por fecha
-  const busqueda = normalizar(filtro.trim());
-  const busquedaFecha = normalizar(filtroFecha.trim());
+  const anios = [...new Set(clinicas.map(anioDeClinica))]
+    .filter(Boolean)
+    .sort((a, b) => b - a);
+  // Quien solo ve su sede no tiene este filtro
+  const sedeElegida = todas ? filtros.sede : "";
+
+  const busqueda = normalizar(filtros.texto.trim());
+  const busquedaFecha = normalizar(filtros.dia.trim());
 
   const coincideFecha = (c) => {
     if (!busquedaFecha) return true;
@@ -133,6 +159,9 @@ export default function Clinicas() {
   };
 
   const clinicasVisibles = clinicas.filter((c) => {
+    if (filtros.estado && estadoClinica(c) !== filtros.estado) return false;
+    if (filtros.anio && String(anioDeClinica(c)) !== filtros.anio) return false;
+    if (sedeElegida && c.sede !== sedeElegida) return false;
     const coincideTexto =
       !busqueda ||
       normalizar(c.nombre).includes(busqueda) ||
@@ -140,12 +169,14 @@ export default function Clinicas() {
     return coincideTexto && coincideFecha(c);
   });
 
-  const hayFiltros = Boolean(filtro || filtroFecha);
+  // Filtros además del estado, que siempre tiene un valor inicial
+  const hayOtrosFiltros = Boolean(
+    busqueda || busquedaFecha || filtros.anio || sedeElegida,
+  );
+  const hayFiltros =
+    hayOtrosFiltros || filtros.estado !== FILTROS_INICIALES.estado;
 
-  const limpiarFiltros = () => {
-    setFiltro("");
-    setFiltroFecha("");
-  };
+  const limpiarFiltros = () => filtrar(FILTROS_INICIALES);
 
   const cerrarFormulario = () => {
     setMostrarFormulario(false);
@@ -284,71 +315,130 @@ export default function Clinicas() {
       <Seccion
         titulo="Clínicas registradas"
         contador={
-          hayFiltros
+          clinicasVisibles.length !== clinicas.length
             ? `${clinicasVisibles.length} de ${clinicas.length}`
             : clinicasVisibles.length
         }
       >
-        <BarraFiltros hayFiltros={hayFiltros} onLimpiar={limpiarFiltros}>
+        <BarraFiltros
+          compacta
+          hayFiltros={hayFiltros}
+          onLimpiar={limpiarFiltros}
+          chips={
+            <Chips
+              etiqueta="Filtrar por estado"
+              valor={filtros.estado}
+              onChange={(estado) => filtrar({ estado })}
+              opciones={[
+                { valor: ESTADOS_CLINICA.ACTIVA, texto: "Activas" },
+                { valor: ESTADOS_CLINICA.PROGRAMADA, texto: "Programadas" },
+                { valor: ESTADOS_CLINICA.CERRADA, texto: "Cerradas" },
+                { valor: "", texto: "Todas" },
+              ]}
+            />
+          }
+        >
           <Campo
             etiqueta="Buscar clínica"
+            etiquetaOculta
             type="search"
             placeholder="Nombre o sede"
-            value={filtro}
-            onChange={(e) => setFiltro(e.target.value)}
-            aria-label="Filtrar clínicas por nombre o sede"
+            value={filtros.texto}
+            onChange={(e) => filtrar({ texto: e.target.value })}
             autoComplete="off"
           />
+          {todas && (
+            <Campo
+              as="select"
+              etiqueta="Sede"
+              etiquetaOculta
+              value={filtros.sede}
+              onChange={(e) => filtrar({ sede: e.target.value })}
+            >
+              <option value="">Todas las sedes</option>
+              {SEDES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </Campo>
+          )}
+          <Campo
+            as="select"
+            etiqueta="Año"
+            etiquetaOculta
+            value={filtros.anio}
+            onChange={(e) => filtrar({ anio: e.target.value })}
+          >
+            <option value="">Todos los años</option>
+            {anios.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </Campo>
           <Campo
             etiqueta="Filtrar por día"
+            etiquetaOculta
             type="search"
-            placeholder="Ej. 09/10/2026"
-            value={filtroFecha}
-            onChange={(e) => setFiltroFecha(e.target.value)}
-            aria-label="Filtrar clínicas por día"
+            placeholder="Día, ej. 09-10-2026"
+            value={filtros.dia}
+            onChange={(e) => filtrar({ dia: e.target.value })}
             autoComplete="off"
           />
         </BarraFiltros>
 
-        {clinicasVisibles.length === 0 ? (
+        {clinicas.length === 0 ? (
+          <EstadoVacio
+            icono={<IconoClinicas className="h-6 w-6" />}
+            titulo="Aún no hay clínicas"
+            descripcion={
+              sedesPermitidas.length === 0
+                ? motivoSinClinicas(usuario, "clinicas")
+                : "Crea la primera clínica para comenzar a recibir equipos."
+            }
+            accion={!mostrarFormulario && botonNueva}
+          />
+        ) : clinicasVisibles.length === 0 ? (
           <EstadoVacio
             icono={<IconoClinicas className="h-6 w-6" />}
             titulo={
-              hayFiltros ? "No hay clínicas que coincidan" : "Aún no hay clínicas"
+              hayFiltros
+                ? "No hay clínicas que coincidan"
+                : "No hay clínicas activas"
             }
             descripcion={
               hayFiltros
-                ? "Prueba con otro nombre, sede o día."
-                : sedesPermitidas.length === 0
-                  ? motivoSinClinicas(usuario, "clinicas")
-                  : "Crea la primera clínica para comenzar a recibir equipos."
+                ? "Prueba con otros filtros."
+                : "Puedes revisar las programadas y las cerradas."
             }
             accion={
-              hayFiltros ? (
+              hayOtrosFiltros ? (
                 <Boton variante="secundario" onClick={limpiarFiltros}>
                   Limpiar filtros
                 </Boton>
               ) : (
-                !mostrarFormulario && botonNueva
+                <Boton
+                  variante="secundario"
+                  onClick={() => filtrar({ estado: "" })}
+                >
+                  Ver todas
+                </Boton>
               )
             }
           />
         ) : (
           <ul className="grid gap-3">
             {clinicasVisibles.map((c) => (
-              <li key={c.id}>
+              <li key={c.id} className="min-w-0">
                 <TarjetaEnlace
                   as={Link}
                   to={`/clinicas/${c.id}`}
+                  // El detalle usa esto para volver con los mismos filtros
+                  state={{ volver: pathname + search }}
                   icono={<IconoClinicas className="h-5 w-5" />}
                   eyebrow={c.sede}
-                  insignia={
-                    clinicaEsActiva(c) ? (
-                      <Insignia tono="exito">Activa</Insignia>
-                    ) : (
-                      <Insignia tono="neutral">Inactiva</Insignia>
-                    )
-                  }
+                  insignia={<InsigniaClinica clinica={c} />}
                   titulo={nombreClinica(c)}
                   pie={
                     <span className="flex flex-wrap items-center gap-1.5">

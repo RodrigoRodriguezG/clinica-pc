@@ -30,6 +30,7 @@ import {
   servicioIniciado,
   textoServicios,
 } from "../lib/checklists.js";
+import { clinicaCerrada } from "../lib/clinicas.js";
 import { clinicaDeFicha, mismaSede } from "../lib/sedes.js";
 import AtencionAnterior from "./AtencionAnterior.jsx";
 import EncuestaFicha from "./EncuestaFicha.jsx";
@@ -47,7 +48,8 @@ export default function DetalleFicha({ ficha, onRechazada }) {
 
   const equipo = datos.equipos.find((e) => e.id === ficha.equipoId);
   const propietario = propietarioDeFicha(datos, ficha);
-  const editable = puedeEditarFicha(usuario, ficha);
+  const clinica = clinicaDeFicha(datos, ficha);
+  const editable = puedeEditarFicha(usuario, ficha, clinica);
   // El historial solo considera atenciones de la misma sede
   const deEstaSede = (f) => mismaSede(datos, f.clinicaId, ficha.clinicaId);
   const anterior = fichasDeEquipo(datos, ficha.equipoId).find(
@@ -128,8 +130,9 @@ export default function DetalleFicha({ ficha, onRechazada }) {
         .sort((a, b) => b.creada.localeCompare(a.creada))
     : [];
 
-  const textoSoloLectura =
-    ficha.estado === ESTADO_CIERRE_ANTICIPADO
+  const textoSoloLectura = clinicaCerrada(clinica)
+    ? "la clínica está cerrada."
+    : ficha.estado === ESTADO_CIERRE_ANTICIPADO
       ? "la ficha tiene cierre anticipado."
       : ficha.estado === ESTADO_LISTO
         ? "la ficha está cerrada y el equipo está listo para la entrega."
@@ -142,12 +145,15 @@ export default function DetalleFicha({ ficha, onRechazada }) {
     setAviso("");
   };
 
-  // Aplica un cambio a esta ficha
-  const modificar = (fn) =>
+  // Aplica un cambio a esta ficha. La clínica se vuelve a comprobar por si se
+  // cerró con la página abierta
+  const modificar = (fn) => {
+    if (clinicaCerrada(clinica)) return;
     actualizar((d) => ({
       ...d,
       fichas: d.fichas.map((f) => (f.id === ficha.id ? fn(f) : f)),
     }));
+  };
 
   const alternarServicio = (id) =>
     setDatosForm((prev) => ({
@@ -164,6 +170,8 @@ export default function DetalleFicha({ ficha, onRechazada }) {
 
   const guardarDatos = (e) => {
     e.preventDefault();
+    if (clinicaCerrada(clinica))
+      return setErrorDatos("La clínica está cerrada: ya no se puede modificar.");
     const marca = datosForm.marca.trim();
     const modelo = datosForm.modelo.trim();
     const numeroSerie = datosForm.numeroSerie.trim();
@@ -404,7 +412,7 @@ export default function DetalleFicha({ ficha, onRechazada }) {
         )}
       </section>
 
-      {propietario && puedeVerContacto(usuario, ficha, clinicaDeFicha(datos, ficha)) && (
+      {propietario && puedeVerContacto(usuario, ficha, clinica) && (
         <section className="space-y-2 rounded-control border border-slate-200 bg-white p-4">
           <h3 className="flex items-center gap-2 font-semibold text-slate-900">
             <IconoTelefono className="h-4 w-4 text-slate-500" />
@@ -743,7 +751,7 @@ export default function DetalleFicha({ ficha, onRechazada }) {
 
       {/* Cerrar la ficha: el trabajo terminó y el equipo queda Listo.
           Solo aparece con los datos técnicos guardados y el checklist completo */}
-      {puedeRechazarOCerrar(usuario, ficha) &&
+      {puedeRechazarOCerrar(usuario, ficha, clinica) &&
         datosCompletos &&
         checklistCompleto && (
         <section className="space-y-3 border-t border-slate-200 pt-4">
@@ -782,7 +790,7 @@ export default function DetalleFicha({ ficha, onRechazada }) {
       )}
 
       {/* Entregar: el propietario retiró el equipo */}
-      {puedeEntregarFicha(usuario, ficha) && (
+      {puedeEntregarFicha(usuario, ficha, clinica) && (
         <section className="space-y-3 border-t border-slate-200 pt-4">
           <h3 className="font-semibold text-slate-900">
             ¿El propietario retiró su equipo?
@@ -828,7 +836,7 @@ export default function DetalleFicha({ ficha, onRechazada }) {
       )}
 
       {/* Rechazar o cerrar anticipadamente */}
-      {puedeRechazarOCerrar(usuario, ficha) && (
+      {puedeRechazarOCerrar(usuario, ficha, clinica) && (
         <section className="space-y-3 border-t border-slate-200 pt-4">
           <h3 className="font-semibold text-slate-900">
             ¿No puedes continuar con este equipo?

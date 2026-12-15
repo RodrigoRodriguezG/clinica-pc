@@ -35,6 +35,7 @@ import {
 export default function Recepcion() {
   const { datos, actualizar, usuario } = useApp();
   const clinica = clinicaActivaDe(datos, usuario);
+  const abiertaAhora = (f) => estaAbierta(datos, f);
 
   const [busqueda, setBusqueda] = useState("");
   const [soloPendientes, setSoloPendientes] = useState(false);
@@ -61,7 +62,7 @@ export default function Recepcion() {
   const porRecibir = (equipoId) => {
     const fichas = datos.fichas.filter((f) => f.equipoId === equipoId);
     return (
-      !fichas.some(estaAbierta) &&
+      !fichas.some(abiertaAhora) &&
       !fichas.some((f) => clinica && f.clinicaId === clinica.id)
     );
   };
@@ -78,7 +79,7 @@ export default function Recepcion() {
 
   // "No se presentó": se guarda por clínica y no borra nada
   const marcarNoSePresento = (id) => {
-    if (!clinica || fichasDe(id).some(estaAbierta)) return;
+    if (!clinica || fichasDe(id).some(abiertaAhora)) return;
     actualizar((d) => ({
       ...d,
       propietarios: d.propietarios.map((p) =>
@@ -222,7 +223,7 @@ export default function Recepcion() {
           role="alert"
           titulo="Sin clínica asignada"
         >
-          No estás asignado a la clínica de este año. Pídele al encargado que te
+          No estás asignado a una clínica activa. Pídele al encargado que te
           asigne a una.
         </Alerta>
       )}
@@ -297,7 +298,7 @@ export default function Recepcion() {
               {lista.map((p) => {
                 const pendientes = pendientesDe(p.id);
                 const ausente = estaAusente(p, clinica?.id);
-                const abierta = fichasDe(p.id).some(estaAbierta);
+                const abierta = fichasDe(p.id).some(abiertaAhora);
                 const sinFichas = fichasDe(p.id).length === 0;
                 return (
                   <Tarjeta
@@ -500,10 +501,10 @@ export default function Recepcion() {
                   const fichas = todas.filter(
                     (f) => sedeDeClinica(datos, f.clinicaId) === clinica?.sede,
                   );
-                  const abierta = todas.find(estaAbierta);
+                  const abierta = todas.find(abiertaAhora);
                   // De una ficha abierta en otra sede no se muestran detalles
                   const abiertaAqui = abierta && fichas.includes(abierta);
-                  const anterior = fichas.find((f) => !estaAbierta(f));
+                  const anterior = fichas.find((f) => !abiertaAhora(f));
                   // Ya atendido (y cerrado) en la clínica activa: no se vuelve a recibir
                   const atendidaAqui =
                     !abierta &&

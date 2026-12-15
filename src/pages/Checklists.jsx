@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { useApp } from "../store.jsx";
-import { nombreClinica } from "../lib/clinicas.js";
+import {
+  activaMasReciente,
+  clinicaCerrada,
+  nombreClinica,
+} from "../lib/clinicas.js";
 import {
   MAX_ITEM,
   MAX_NOMBRE_PLANTILLA,
@@ -124,7 +128,15 @@ function ListaItems({ items, onEditar, onQuitar, onReordenar, className = "" }) 
   );
 }
 
-function Plantilla({ plantilla, deServicio, onCambiar, onDuplicar, onEliminar }) {
+// soloLectura: la clínica está cerrada; se ven los ítems, sin controles
+function Plantilla({
+  plantilla,
+  deServicio,
+  soloLectura,
+  onCambiar,
+  onDuplicar,
+  onEliminar,
+}) {
   const [nuevoItem, setNuevoItem] = useState("");
 
   const agregarItem = (e) => {
@@ -174,62 +186,84 @@ function Plantilla({ plantilla, deServicio, onCambiar, onDuplicar, onEliminar })
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Boton variante="secundario" tamano="sm" onClick={onDuplicar}>
-            Duplicar
-          </Boton>
-          <Boton
-            variante="peligro-enlace"
-            onClick={onEliminar}
-            disabled={deServicio}
-            title={
-              deServicio
-                ? "No se puede eliminar: es el checklist de un servicio que el propietario puede elegir al inscribirse"
-                : ""
-            }
-          >
-            Eliminar
-          </Boton>
-        </div>
+        {!soloLectura && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Boton variante="secundario" tamano="sm" onClick={onDuplicar}>
+              Duplicar
+            </Boton>
+            <Boton
+              variante="peligro-enlace"
+              onClick={onEliminar}
+              disabled={deServicio}
+              title={
+                deServicio
+                  ? "No se puede eliminar: es el checklist de un servicio que el propietario puede elegir al inscribirse"
+                  : ""
+              }
+            >
+              Eliminar
+            </Boton>
+          </div>
+        )}
       </header>
 
-      <div className="p-4 sm:px-5">
-        <p className="mb-3 text-sm text-slate-600">
-          Ítems que verán los técnicos al revisar cada equipo, en este orden.
-          Arrástralos para reordenarlos.
-        </p>
+      {soloLectura ? (
+        <div className="p-4 sm:px-5">
+          {plantilla.items.length === 0 ? (
+            <p className="text-sm text-slate-600">
+              Esta plantilla no tiene ítems.
+            </p>
+          ) : (
+            <ol className="list-decimal space-y-2 pl-6 text-sm text-slate-800 marker:text-slate-500">
+              {plantilla.items.map((i) => (
+                <li key={i.id} className="pl-1 wrap-anywhere">
+                  {i.texto}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      ) : (
+        <>
+        <div className="p-4 sm:px-5">
+          <p className="mb-3 text-sm text-slate-600">
+            Ítems que verán los técnicos al revisar cada equipo, en este orden.
+            Arrástralos para reordenarlos.
+          </p>
 
-        <ListaItems
-          items={plantilla.items}
-          onEditar={editarItem}
-          onQuitar={quitarItem}
-          onReordenar={reordenarItem}
-        />
-        {plantilla.items.length === 0 && (
-          <Alerta variante="info">
-            Esta plantilla no tiene ítems. Agrega el primero abajo.
-          </Alerta>
-        )}
-      </div>
+          <ListaItems
+            items={plantilla.items}
+            onEditar={editarItem}
+            onQuitar={quitarItem}
+            onReordenar={reordenarItem}
+          />
+          {plantilla.items.length === 0 && (
+            <Alerta variante="info">
+              Esta plantilla no tiene ítems. Agrega el primero abajo.
+            </Alerta>
+          )}
+        </div>
 
-      <form
-        onSubmit={agregarItem}
-        className="flex flex-col gap-3 rounded-b-tarjeta border-t border-slate-100 bg-slate-50 p-4 sm:flex-row sm:items-end sm:px-5"
-      >
-        <Campo
-          etiqueta="Nuevo ítem"
-          className="flex-1"
-          placeholder="Por ejemplo: Ventilador sin ruido"
-          value={nuevoItem}
-          maxLength={MAX_ITEM}
-          onChange={(e) => setNuevoItem(e.target.value)}
-          aria-label="Nuevo ítem de la plantilla"
-        />
-        <Boton type="submit" variante="secundario" className="pl-4.5">
-          <IconoMas className="h-4 w-4" />
-          Agregar ítem
-        </Boton>
-      </form>
+        <form
+          onSubmit={agregarItem}
+          className="flex flex-col gap-3 rounded-b-tarjeta border-t border-slate-100 bg-slate-50 p-4 sm:flex-row sm:items-end sm:px-5"
+        >
+          <Campo
+            etiqueta="Nuevo ítem"
+            className="flex-1"
+            placeholder="Por ejemplo: Ventilador sin ruido"
+            value={nuevoItem}
+            maxLength={MAX_ITEM}
+            onChange={(e) => setNuevoItem(e.target.value)}
+            aria-label="Nuevo ítem de la plantilla"
+          />
+          <Boton type="submit" variante="secundario" className="pl-4.5">
+            <IconoMas className="h-4 w-4" />
+            Agregar ítem
+          </Boton>
+        </form>
+        </>
+      )}
     </Tarjeta>
   );
 }
@@ -240,7 +274,11 @@ export default function Checklists() {
   const clinicas = clinicasPermitidas(datos, usuario, "checklists");
   const [clinicaElegida, setClinicaElegida] = useState("");
   const clinica =
-    clinicas.find((c) => c.id === clinicaElegida) ?? clinicas[0] ?? null;
+    clinicas.find((c) => c.id === clinicaElegida) ??
+    activaMasReciente(clinicas) ??
+    clinicas[0] ??
+    null;
+  const cerrada = clinicaCerrada(clinica);
   const plantillas = clinica ? plantillasOrdenadas(datos, clinica.id) : [];
   const [nombre, setNombre] = useState("");
   const [borrador, setBorrador] = useState([]); // ítems de la plantilla nueva
@@ -265,6 +303,8 @@ export default function Checklists() {
 
   const crear = (e) => {
     e.preventDefault();
+    if (clinicaCerrada(clinica))
+      return setError("La clínica está cerrada: ya no se puede modificar.");
     const limpio = nombre.trim();
     if (!limpio) return setError("Escribe un nombre para la plantilla.");
     if (nombreOcupado(datos, clinica.id, limpio))
@@ -287,15 +327,21 @@ export default function Checklists() {
     setPanel(null);
   };
 
+  // Todo cambio a las plantillas existentes pasa por aquí: se vuelve a comprobar
+  // la clínica por si se cerró con la página abierta
+  const modificar = (fn) => {
+    if (!clinicaCerrada(clinica)) actualizar(fn);
+  };
+
   // Aplica una función de cambio a una sola plantilla
   const cambiar = (id, fn) =>
-    actualizar((d) => ({
+    modificar((d) => ({
       ...d,
       plantillas: d.plantillas.map((p) => (p.id === id ? fn(p) : p)),
     }));
 
   const duplicar = (p) =>
-    actualizar((d) => ({
+    modificar((d) => ({
       ...d,
       plantillas: [
         ...d.plantillas,
@@ -310,7 +356,7 @@ export default function Checklists() {
     }));
 
   const eliminar = (id) =>
-    actualizar((d) => ({
+    modificar((d) => ({
       ...d,
       plantillas: d.plantillas.filter((p) => p.id !== id),
     }));
@@ -337,7 +383,7 @@ export default function Checklists() {
         titulo="Plantillas de checklist"
         descripcion="Ítems que revisan los técnicos según el servicio, para cada clínica."
         acciones={
-          clinica && (
+          clinica && !cerrada && (
           <>
             <Boton
               variante="contorno"
@@ -378,11 +424,18 @@ export default function Checklists() {
         {clinicas.map((c) => (
           <option key={c.id} value={c.id}>
             {nombreClinica(c)}
+            {clinicaCerrada(c) && " (cerrada)"}
           </option>
         ))}
       </Campo>
 
-      {panel === "crear" && (
+      {cerrada && (
+        <Alerta variante="info" titulo="Clínica cerrada">
+          Puedes consultar sus plantillas, pero ya no se pueden modificar.
+        </Alerta>
+      )}
+
+      {panel === "crear" && !cerrada && (
         <PanelCreacion
           titulo="Nueva plantilla"
           descripcion="Ponle un nombre y agrega sus ítems. Podrás editarlos después."
@@ -473,7 +526,7 @@ export default function Checklists() {
         </PanelCreacion>
       )}
 
-      {panel === "importar" && (
+      {panel === "importar" && !cerrada && (
         <ImportarChecklists clinica={clinica} onCerrar={cerrarPanel} />
       )}
 
@@ -485,8 +538,12 @@ export default function Checklists() {
           <EstadoVacio
             icono={<IconoChecklist className="h-6 w-6" />}
             titulo="Aún no hay plantillas"
-            descripcion="Crea la primera plantilla o impórtalas desde Excel para que los técnicos puedan revisar equipos."
-            accion={!panel && botonNueva}
+            descripcion={
+              cerrada
+                ? "Esta clínica se cerró sin plantillas."
+                : "Crea la primera plantilla o impórtalas desde Excel para que los técnicos puedan revisar equipos."
+            }
+            accion={!panel && !cerrada && botonNueva}
           />
         ) : (
           <div className="space-y-4">
@@ -495,6 +552,7 @@ export default function Checklists() {
                 key={p.id}
                 plantilla={p}
                 deServicio={esPlantillaDeServicio(p)}
+                soloLectura={cerrada}
                 onCambiar={(fn) => cambiar(p.id, fn)}
                 onDuplicar={() => duplicar(p)}
                 onEliminar={() => eliminar(p.id)}

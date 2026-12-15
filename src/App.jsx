@@ -25,6 +25,7 @@ import FichaDetalle from "./pages/FichaDetalle.jsx";
 import UsuarioDetalle from "./pages/UsuarioDetalle.jsx";
 import RolDetalle from "./pages/RolDetalle.jsx";
 import ClinicaDetalle from "./pages/ClinicaDetalle.jsx";
+import ClinicaListado from "./pages/ClinicaListado.jsx";
 import GenerarQR from "./pages/GenerarQR.jsx";
 import Roles from "./pages/Roles.jsx";
 import CambioClaveObligatorio from "./pages/CambioClaveObligatorio.jsx";
@@ -591,6 +592,14 @@ function Panel() {
               element={
                 <Protegida permiso={ALCANCES.clinicas}>
                   <ClinicaDetalle />
+                </Protegida>
+              }
+            />
+            <Route
+              path="/clinicas/:clinicaId/:listado"
+              element={
+                <Protegida permiso={ALCANCES.clinicas}>
+                  <ClinicaListado />
                 </Protegida>
               }
             />

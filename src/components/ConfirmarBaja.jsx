@@ -32,7 +32,7 @@ export default function ConfirmarBaja({ usuarios, onConfirmar, onCancelar }) {
   const uno = usuarios.length === 1;
   const advertencias = [
     {
-      texto: "En una clínica de este año",
+      texto: "En una clínica activa",
       afectados: usuarios.filter((u) => clinicaActivaDe(datos, u)),
     },
     {

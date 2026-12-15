@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useApp } from "../store.jsx";
-import { nombreClinica } from "../lib/clinicas.js";
+import { clinicaCerrada, nombreClinica } from "../lib/clinicas.js";
 import {
   agruparPlantillas,
   descargarPlantillaChecklist,
@@ -67,6 +67,8 @@ export default function ImportarChecklists({ clinica, onCerrar }) {
 
   const crear = () => {
     if (!puedeCrear) return;
+    if (clinicaCerrada(clinica))
+      return setError("La clínica está cerrada: ya no se puede modificar.");
     // Se vuelve a comprobar contra los datos actuales antes de crear
     const sinRepetir = (plantillas, lista) => {
       const existentes = new Set(plantillas.map((p) => normalizar(p.nombre).trim()));

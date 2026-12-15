@@ -7,6 +7,7 @@ import {
   SEDES,
   copiarRolesBase,
 } from "./constantes.js";
+import { anioDeClinica } from "./lib/clinicas.js";
 import { plantillasBaseFaltantes } from "./lib/checklists.js";
 
 const CLAVE_DATOS = "clinica-pc-datos";
@@ -118,6 +119,16 @@ const migrar = (datos) =>
     migrarRoles({
       ...datos,
       retros: datos.retros ?? [],
+      // Antes las clínicas se cerraban solas al cambiar el año: las de años
+      // anteriores quedan cerradas
+      clinicas: datos.clinicas.map((c) => {
+        if (c.cerrada !== undefined) return c;
+        const anio = anioDeClinica(c);
+        return {
+          ...c,
+          cerrada: anio !== null && anio < new Date().getFullYear(),
+        };
+      }),
       // El RUT de los usuarios llegó después: lo completa quien los administra
       usuarios: datos.usuarios.map((u) => ({ ...u, rut: u.rut ?? "" })),
       fichas: datos.fichas.map((f) => {

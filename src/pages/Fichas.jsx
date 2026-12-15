@@ -8,7 +8,7 @@ import {
 import { puede } from "../lib/permisos.js";
 import { normalizar } from "../lib/texto.js";
 import { formatearFecha, fechaLocal } from "../lib/fechas.js";
-import { fichasVisibles } from "../lib/fichas.js";
+import { estaAbierta, fichasVisibles, posicionEstado } from "../lib/fichas.js";
 import { puedeClinica, tieneAlcance } from "../lib/sedes.js";
 import { ordenarFilas } from "../lib/orden.js";
 import { useParametrosUrl } from "../lib/useParametrosUrl.js";
@@ -26,11 +26,6 @@ import { IconoFichas } from "../components/ui/iconos.jsx";
 // Estados en los que el técnico tiene el equipo en su poder
 const ESTADOS_EN_PODER = ["Recibido", "En reparación", "Listo"];
 const EN_PODER = "en-poder";
-
-const posicionEstado = (estado) => {
-  const i = ESTADOS_FICHA.indexOf(estado);
-  return i === -1 ? ESTADOS_FICHA.length : i;
-};
 
 const columnasFichas = (verTodas) =>
   [
@@ -140,7 +135,8 @@ export default function Fichas() {
       if (filtros.estado === EN_PODER) {
         if (
           !ESTADOS_EN_PODER.includes(f.estado) ||
-          !f.tecnicosIds.includes(usuario.id)
+          !f.tecnicosIds.includes(usuario.id) ||
+          !estaAbierta(datos, f)
         )
           return false;
       } else if (filtros.estado && f.estado !== filtros.estado) return false;

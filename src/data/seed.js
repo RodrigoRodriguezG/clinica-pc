@@ -146,6 +146,7 @@ export const crearDatosIniciales = () => ({
       nombre: "Clínica del PC 2025",
       sede: "Sede San Pedro de la Paz",
       dias: ["2025-10-09"],
+      cerrada: true,
       personalIds: ["u3", "u4", "u5"],
     },
     {
@@ -153,6 +154,7 @@ export const crearDatosIniciales = () => ({
       nombre: "Clínica del PC 2026",
       sede: "Sede San Pedro de la Paz",
       dias: ["2026-12-01", "2026-12-02"],
+      cerrada: false,
       personalIds: ["u3", "u4", "u5"],
     },
     {
@@ -160,6 +162,7 @@ export const crearDatosIniciales = () => ({
       nombre: "Clínica del PC 2026",
       sede: "Sede Los Ángeles",
       dias: ["2026-12-03"],
+      cerrada: false,
       personalIds: ["u7", "u8"],
     },
   ],

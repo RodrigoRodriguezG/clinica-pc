@@ -1,6 +1,7 @@
 import {
   ESTADOS_CERRADOS,
   ESTADOS_EN_TRABAJO,
+  ESTADOS_FICHA,
   ESTADO_CIERRE_ANTICIPADO,
   ESTADO_EN_REPARACION,
   ESTADO_ENTREGADO,
@@ -8,10 +9,21 @@ import {
   ESTADO_POR_REASIGNAR,
   PERMISOS,
 } from "../constantes.js";
+import { clinicaCerrada } from "./clinicas.js";
 import { puede } from "./permisos.js";
 import { clinicaDeFicha, puedeClinica, tieneAlcance } from "./sedes.js";
 
-export const estaAbierta = (ficha) => !ESTADOS_CERRADOS.includes(ficha.estado);
+// ¿La atención sigue en curso? Al cerrarse la clínica sus fichas pendientes ya no
+// se pueden terminar: dejan de contar, para que el equipo se pueda recibir en otra
+export const estaAbierta = (datos, ficha) =>
+  !ESTADOS_CERRADOS.includes(ficha.estado) &&
+  !clinicaCerrada(clinicaDeFicha(datos, ficha));
+
+// Lugar del estado en el flujo, para ordenar (los desconocidos van al final)
+export const posicionEstado = (estado) => {
+  const i = ESTADOS_FICHA.indexOf(estado);
+  return i === -1 ? ESTADOS_FICHA.length : i;
+};
 
 // Fichas de un equipo, de la más nueva a la más antigua
 export const fichasDeEquipo = (datos, equipoId) =>
@@ -24,7 +36,8 @@ export const fichasEnCursoDe = (datos, usuarioId) =>
   datos.fichas.filter(
     (f) =>
       ESTADOS_EN_TRABAJO.includes(f.estado) &&
-      f.tecnicosIds.includes(usuarioId),
+      f.tecnicosIds.includes(usuarioId) &&
+      estaAbierta(datos, f),
   );
 
 // El propietario dueño de una ficha (ficha -> equipo -> propietario)
@@ -38,11 +51,15 @@ export function propietarioDeFicha(datos, ficha) {
 export const puedeVerContacto = (usuario, ficha, clinica) =>
   Boolean(usuario) &&
   (puedeClinica(usuario, clinica, "fichas") ||
-    (ficha.tecnicosIds.includes(usuario.id) && estaAbierta(ficha)));
+    (ficha.tecnicosIds.includes(usuario.id) &&
+      !ESTADOS_CERRADOS.includes(ficha.estado) &&
+      !clinicaCerrada(clinica)));
 
 // Solo el técnico asignado edita, mientras la ficha esté en trabajo
-// (cerrarla, el cierre anticipado o la entrega la dejan en solo lectura)
-export const puedeEditarFicha = (usuario, ficha) =>
+// (cerrarla, el cierre anticipado o la entrega la dejan en solo lectura) y la
+// clínica no se haya cerrado
+export const puedeEditarFicha = (usuario, ficha, clinica) =>
+  !clinicaCerrada(clinica) &&
   puede(usuario, PERMISOS.REVISAR_EQUIPOS) &&
   ficha.tecnicosIds.includes(usuario.id) &&
   ESTADOS_EN_TRABAJO.includes(ficha.estado);
@@ -51,8 +68,9 @@ export const puedeEditarFicha = (usuario, ficha) =>
 export const puedeRechazarOCerrar = puedeEditarFicha;
 
 // Solo el técnico asignado entrega el equipo, cuando la ficha está "Listo"
-// o con cierre anticipado
-export const puedeEntregarFicha = (usuario, ficha) =>
+// o con cierre anticipado, y la clínica no se ha cerrado
+export const puedeEntregarFicha = (usuario, ficha, clinica) =>
+  !clinicaCerrada(clinica) &&
   puede(usuario, PERMISOS.REVISAR_EQUIPOS) &&
   ficha.tecnicosIds.includes(usuario.id) &&
   [ESTADO_LISTO, ESTADO_CIERRE_ANTICIPADO].includes(ficha.estado);

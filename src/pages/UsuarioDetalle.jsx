@@ -84,7 +84,8 @@ function EditarUsuario({ u }) {
   return (
     <div className="space-y-8">
       <div className="space-y-4">
-        <EnlaceVolver a="/usuarios">Volver a usuarios</EnlaceVolver>
+        {/* También se llega desde los participantes de una clínica */}
+        <EnlaceVolver a="/usuarios">Volver al listado</EnlaceVolver>
         <Encabezado
           eyebrow={nombreRol(datos, u.rol)}
           titulo={esYo ? `${u.nombre} (tú)` : u.nombre}
