@@ -1,6 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApp } from "../store.jsx";
-import { nombreClinica } from "../lib/clinicas.js";
+import { ESTADOS_FICHA, SEDES } from "../constantes.js";
+import { anioDeClinica, nombreClinica } from "../lib/clinicas.js";
+import { formatearFecha } from "../lib/fechas.js";
+import { useParametrosUrl } from "../lib/useParametrosUrl.js";
 import {
   alcanceTodas,
   clinicasPermitidas,
@@ -8,11 +11,16 @@ import {
 } from "../lib/sedes.js";
 import {
   DIMENSIONES,
+  armarReporte,
   contarPor,
-  exportarReporte,
+  exportarExcel,
   filasReporte,
+  nombreArchivoReporte,
+  puedeExportarPersonales,
   resumen,
 } from "../lib/reportes.js";
+import HojaReporte from "../components/HojaReporte.jsx";
+import OpcionesExportar from "../components/OpcionesExportar.jsx";
 import Alerta from "../components/ui/Alerta.jsx";
 import BarraFiltros from "../components/ui/BarraFiltros.jsx";
 import Boton from "../components/ui/Boton.jsx";
@@ -83,33 +91,102 @@ function TablaConteo({ titulo, conteo, total }) {
   );
 }
 
+const FILTROS_INICIALES = {
+  sede: "",
+  anio: "",
+  clinicaId: "",
+  estado: "",
+  desde: "",
+  hasta: "",
+};
+
 export default function Reportes() {
   const { datos, usuario } = useApp();
   // Con el permiso de su sede solo aparecen las clínicas de esa sede
   const clinicas = clinicasPermitidas(datos, usuario, "reportes");
   const todas = alcanceTodas(usuario, "reportes");
-  const [clinicaId, setClinicaId] = useState("");
+  const [filtros, filtrar] = useParametrosUrl(FILTROS_INICIALES);
   const [error, setError] = useState("");
   const [exportando, setExportando] = useState(false);
+  const [mostrarOpciones, setMostrarOpciones] = useState(false);
+  // Reporte que se está imprimiendo (null si ninguno)
+  const [impresion, setImpresion] = useState(null);
 
-  const clinica = clinicas.find((c) => c.id === clinicaId);
+  // El PDF lo genera el navegador al imprimir la hoja, que ya está montada
+  // cuando corre este efecto. El título de la página es el nombre sugerido
+  useEffect(() => {
+    if (!impresion) return undefined;
+    const tituloAnterior = document.title;
+    const terminar = () => setImpresion(null);
+    window.addEventListener("afterprint", terminar);
+    document.title = nombreArchivoReporte();
+    window.print();
+    return () => {
+      window.removeEventListener("afterprint", terminar);
+      document.title = tituloAnterior;
+    };
+  }, [impresion]);
+
+  const anios = [...new Set(clinicas.map(anioDeClinica))]
+    .filter(Boolean)
+    .sort((a, b) => b - a);
+
+  // Clínicas de la sede y el año elegidos (quien solo ve su sede no la elige)
+  const clinicasDe = ({ sede, anio }) =>
+    clinicas.filter(
+      (c) =>
+        (!todas || !sede || c.sede === sede) &&
+        (!anio || String(anioDeClinica(c)) === anio),
+    );
+  const opcionesClinica = clinicasDe(filtros);
+  const clinica = opcionesClinica.find((c) => c.id === filtros.clinicaId);
+  const elegidas = clinica ? [clinica] : opcionesClinica;
+
+  // Al cambiar la sede o el año, la clínica elegida puede dejar de corresponder
+  const filtrarClinicas = (cambios) => {
+    const sigue = clinicasDe({ ...filtros, ...cambios }).some(
+      (c) => c.id === filtros.clinicaId,
+    );
+    filtrar(sigue ? cambios : { ...cambios, clinicaId: "" });
+  };
+
   const filas = filasReporte(
     datos,
-    clinica ? [clinica.id] : clinicas.map((c) => c.id),
+    elegidas.map((c) => c.id),
+    usuario,
+    filtros,
   );
   const r = resumen(filas);
   const textoTodas = todas
     ? "Todas las clínicas"
     : `Todas las clínicas de ${usuario.sede || "mi sede"}`;
 
-  const exportar = async () => {
+  const hayFiltros = Object.values(filtros).some(Boolean);
+  const limpiarFiltros = () => filtrar(FILTROS_INICIALES);
+  const fechasInvertidas = Boolean(
+    filtros.desde && filtros.hasta && filtros.desde > filtros.hasta,
+  );
+
+  const exportar = async ({ formato, secciones, columnas }) => {
     setError("");
+    // Los filtros aplicados quedan escritos en el reporte
+    const reporte = armarReporte(filas, {
+      secciones,
+      columnas,
+      filtros: [
+        ["Clínica", clinica ? nombreClinica(clinica) : textoTodas],
+        ["Sede", todas && filtros.sede],
+        ["Año", filtros.anio],
+        ["Estado", filtros.estado],
+        ["Desde", filtros.desde && formatearFecha(filtros.desde)],
+        ["Hasta", filtros.hasta && formatearFecha(filtros.hasta)],
+      ].filter(([, valor]) => valor),
+    });
+    if (formato === "pdf") return setImpresion(reporte);
+
     setExportando(true);
     try {
-      await exportarReporte(
-        filas,
-        clinica ? nombreClinica(clinica) : textoTodas,
-      );
+      await exportarExcel(reporte);
     } catch {
       setError("No se pudo generar el archivo Excel. Inténtalo de nuevo.");
     } finally {
@@ -121,33 +198,108 @@ export default function Reportes() {
     <div className="space-y-6">
       <Encabezado
         titulo="Reportes"
-        descripcion="Resumen de los equipos atendidos, exportable a Excel."
+        descripcion="Resumen de los equipos atendidos, exportable a Excel o PDF."
         acciones={
-          <Boton
-            onClick={exportar}
-            disabled={filas.length === 0 || exportando}
-          >
-            <IconoDescargar className="h-4 w-4" />
-            {exportando ? "Generando…" : "Exportar Excel"}
-          </Boton>
+          !mostrarOpciones && (
+            <Boton
+              onClick={() => setMostrarOpciones(true)}
+              disabled={filas.length === 0}
+            >
+              <IconoDescargar className="h-4 w-4" />
+              Exportar
+            </Boton>
+          )
         }
       />
 
-      <BarraFiltros hayFiltros={Boolean(clinicaId)} onLimpiar={() => setClinicaId("")}>
+      <BarraFiltros hayFiltros={hayFiltros} onLimpiar={limpiarFiltros}>
+        {todas && (
+          <Campo
+            as="select"
+            etiqueta="Sede"
+            value={filtros.sede}
+            onChange={(e) => filtrarClinicas({ sede: e.target.value })}
+          >
+            <option value="">Todas las sedes</option>
+            {SEDES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </Campo>
+        )}
+        <Campo
+          as="select"
+          etiqueta="Año"
+          value={filtros.anio}
+          onChange={(e) => filtrarClinicas({ anio: e.target.value })}
+        >
+          <option value="">Todos los años</option>
+          {anios.map((a) => (
+            <option key={a} value={a}>
+              {a}
+            </option>
+          ))}
+        </Campo>
         <Campo
           as="select"
           etiqueta="Clínica"
-          value={clinicaId}
-          onChange={(e) => setClinicaId(e.target.value)}
+          value={clinica?.id ?? ""}
+          onChange={(e) => filtrar({ clinicaId: e.target.value })}
         >
           <option value="">{textoTodas}</option>
-          {clinicas.map((c) => (
+          {opcionesClinica.map((c) => (
             <option key={c.id} value={c.id}>
               {nombreClinica(c)}
             </option>
           ))}
         </Campo>
+        <Campo
+          as="select"
+          etiqueta="Estado"
+          value={filtros.estado}
+          onChange={(e) => filtrar({ estado: e.target.value })}
+        >
+          <option value="">Todos los estados</option>
+          {ESTADOS_FICHA.map((e) => (
+            <option key={e} value={e}>
+              {e}
+            </option>
+          ))}
+        </Campo>
+        <Campo
+          etiqueta="Recibidos desde"
+          type="date"
+          max={filtros.hasta || undefined}
+          value={filtros.desde}
+          onChange={(e) => filtrar({ desde: e.target.value })}
+        />
+        <Campo
+          etiqueta="Recibidos hasta"
+          type="date"
+          min={filtros.desde || undefined}
+          value={filtros.hasta}
+          onChange={(e) => filtrar({ hasta: e.target.value })}
+        />
       </BarraFiltros>
+
+      {fechasInvertidas && (
+        <Alerta variante="error" role="alert">
+          La fecha "desde" no puede ser posterior a la fecha "hasta".
+        </Alerta>
+      )}
+
+      {mostrarOpciones && (
+        <OpcionesExportar
+          cantidad={filas.length}
+          conPersonales={elegidas.some((c) =>
+            puedeExportarPersonales(usuario, c),
+          )}
+          exportando={exportando}
+          onExportar={exportar}
+          onCerrar={() => setMostrarOpciones(false)}
+        />
+      )}
 
       {error && (
         <Alerta variante="error" role="alert">
@@ -162,7 +314,16 @@ export default function Reportes() {
           descripcion={
             clinicas.length === 0
               ? motivoSinClinicas(usuario, "reportes")
-              : "Esta selección todavía no tiene equipos recepcionados."
+              : hayFiltros
+                ? "Ninguna ficha coincide con los filtros elegidos."
+                : "Todavía no hay equipos recepcionados."
+          }
+          accion={
+            hayFiltros && (
+              <Boton variante="secundario" onClick={limpiarFiltros}>
+                Limpiar filtros
+              </Boton>
+            )
           }
         />
       ) : (
@@ -208,6 +369,8 @@ export default function Reportes() {
           </div>
         </>
       )}
+
+      {impresion && <HojaReporte reporte={impresion} />}
     </div>
   );
 }

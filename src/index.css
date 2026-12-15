@@ -221,3 +221,121 @@
     );
   }
 }
+
+/* Reporte en PDF (HojaReporte.jsx): igual que la hoja del QR, solo existe al
+   imprimir, pero ocupa las páginas que necesite */
+.hoja-reporte {
+  display: none;
+}
+
+@media print {
+  body:has(> .hoja-reporte) {
+    background: #fff;
+  }
+
+  body:has(> .hoja-reporte) > #root {
+    display: none;
+  }
+
+  .hoja-reporte {
+    display: block;
+    color: #000;
+    font-size: 9pt;
+    line-height: 1.35;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .hoja-reporte-cabecera {
+    margin-bottom: 5mm;
+    padding-bottom: 3mm;
+    border-bottom: 1pt solid var(--color-inacap);
+  }
+
+  .hoja-reporte-logo {
+    width: 3.5cm;
+    margin-bottom: 3mm;
+  }
+
+  .hoja-reporte h1 {
+    margin-bottom: 1.5mm;
+    font-size: 15pt;
+    font-weight: 700;
+  }
+
+  .hoja-reporte h2 {
+    margin-bottom: 1.5mm;
+    font-size: 11pt;
+    font-weight: 700;
+    break-after: avoid;
+  }
+
+  .hoja-reporte section {
+    margin-bottom: 6mm;
+  }
+
+  .hoja-reporte table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  /* El encabezado de la tabla se repite en cada página */
+  .hoja-reporte thead {
+    display: table-header-group;
+  }
+
+  .hoja-reporte tr {
+    break-inside: avoid;
+  }
+
+  .hoja-reporte th,
+  .hoja-reporte td {
+    padding: 1mm 1.2mm;
+    border-bottom: 0.5pt solid #cbd5e1;
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: break-word;
+  }
+
+  .hoja-reporte thead th {
+    background: #f1f5f9;
+    font-weight: 700;
+  }
+
+  .hoja-reporte-resumen {
+    max-width: 12cm;
+    break-inside: avoid;
+  }
+
+  .hoja-reporte-resumen :is(th, td):last-child {
+    width: 3cm;
+    text-align: right;
+  }
+
+  .hoja-reporte-resumen tbody th {
+    font-weight: 400;
+  }
+
+  .hoja-reporte-detalle {
+    font-size: 8pt;
+  }
+
+  /* Muchas columnas: letra más chica para que quepan a lo ancho */
+  .hoja-reporte-detalle.es-ancha {
+    font-size: 6.5pt;
+  }
+
+  .hoja-reporte-detalle.es-ancha :is(th, td) {
+    padding: 0.8mm;
+  }
+
+  /* Códigos cortos con guion: no se parten en dos líneas */
+  .hoja-reporte-detalle .es-fija {
+    white-space: nowrap;
+  }
+
+  /* Textos largos sin espacios: se cortan en vez de salirse de la hoja */
+  .hoja-reporte-detalle .es-cortable {
+    overflow-wrap: anywhere;
+  }
+}
