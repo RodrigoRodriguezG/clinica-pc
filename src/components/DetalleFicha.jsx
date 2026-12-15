@@ -19,7 +19,7 @@ import {
   puedeEntregarFicha,
   puedeReabrirFicha,
   reabrirFicha,
-  estadoTrasGuardarDatos,
+  iniciarReparacion,
 } from "../lib/fichas.js";
 import {
   RESULTADO,
@@ -235,11 +235,7 @@ export default function DetalleFicha({ ficha, onRechazada }) {
       // siguen elegidos conservan sus resultados
       fichas: d.fichas.map((f) => {
         if (f.id !== ficha.id) return f;
-        let actualizada = {
-          ...f,
-          trabajo,
-          estado: estadoTrasGuardarDatos(f),
-        };
+        let actualizada = iniciarReparacion({ ...f, trabajo }, usuario.id);
         for (const id of quitados)
           actualizada = quitarPlantilla(actualizada, id);
         for (const p of agregados)

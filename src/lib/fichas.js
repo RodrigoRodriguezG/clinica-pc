@@ -128,9 +128,22 @@ export function rechazarFicha(ficha, tecnicoId, motivo) {
   };
 }
 
-// Guardar los datos técnicos por primera vez pasa la ficha a "En reparación"
-export const estadoTrasGuardarDatos = (ficha) =>
-  ficha.estado === "Recibido" ? ESTADO_EN_REPARACION : ficha.estado;
+export const TEXTO_EN_REPARACION =
+  "Registró los datos técnicos. La ficha pasó a En reparación.";
+
+// Guardar los datos técnicos por primera vez pasa la ficha a "En reparación".
+// Como todo cambio de estado, queda registrado quién lo hizo y cuándo (RNF-04)
+export const iniciarReparacion = (ficha, tecnicoId) =>
+  ficha.estado === "Recibido"
+    ? {
+        ...ficha,
+        estado: ESTADO_EN_REPARACION,
+        observaciones: [
+          ...ficha.observaciones,
+          nuevaObservacion(tecnicoId, TEXTO_EN_REPARACION),
+        ],
+      }
+    : ficha;
 
 // El técnico termina el trabajo: la ficha queda "Listo" para la entrega
 export const cerrarFicha = (ficha, tecnicoId) => ({
