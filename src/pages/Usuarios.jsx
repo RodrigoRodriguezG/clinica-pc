@@ -225,6 +225,7 @@ export default function Usuarios() {
   const seleccionados = seleccionables.filter((u) => marcados.has(u.id));
   const activosMarcados = seleccionados.filter((u) => u.activo);
   const inactivosMarcados = seleccionados.filter((u) => !u.activo);
+  const todosMarcados = seleccionados.length === seleccionables.length;
   const usuariosBaja = seleccionables.filter((u) => idsBaja.includes(u.id));
 
   const marcar = (ids) => {
@@ -548,19 +549,33 @@ export default function Usuarios() {
               <div
                 role="group"
                 aria-label="Acciones sobre la selección"
-                className="flex min-h-11 flex-wrap items-center gap-2"
+                className="flex flex-wrap items-center gap-2"
               >
-                {seleccionados.length < seleccionables.length && (
-                  <Boton
-                    variante="secundario"
-                    tamano="sm"
-                    onClick={() => marcar(seleccionables.map((u) => u.id))}
-                  >
-                    Seleccionar todos ({seleccionables.length})
-                  </Boton>
-                )}
+                {/* Con todos marcados, el mismo botón pasa a quitar la selección:
+                    "Dar de baja" no debe quedar donde se acaba de pulsar */}
+                <Boton
+                  variante="secundario"
+                  tamano="sm"
+                  className="min-w-44"
+                  onClick={() =>
+                    marcar(todosMarcados ? [] : seleccionables.map((u) => u.id))
+                  }
+                >
+                  {todosMarcados
+                    ? "Quitar selección"
+                    : `Seleccionar todos (${seleccionables.length})`}
+                </Boton>
                 {seleccionados.length > 0 && (
                   <>
+                    {!todosMarcados && (
+                      <Boton
+                        variante="secundario"
+                        tamano="sm"
+                        onClick={() => marcar([])}
+                      >
+                        Quitar selección
+                      </Boton>
+                    )}
                     {activosMarcados.length > 0 && (
                       <Boton
                         variante="contorno"
@@ -579,9 +594,6 @@ export default function Usuarios() {
                         Reactivar ({inactivosMarcados.length})
                       </Boton>
                     )}
-                    <Boton variante="enlace" onClick={() => marcar([])}>
-                      Quitar selección
-                    </Boton>
                   </>
                 )}
                 <span
