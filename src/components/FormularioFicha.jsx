@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useApp } from "../store.jsx";
 import { nombreClinica } from "../lib/clinicas.js";
 import { siguienteCodigo } from "../lib/codigos.js";
+import { TEXTO_RUT_VERIFICADO, nuevaObservacion } from "../lib/fichas.js";
+import { formatearRut, mismoRut, validarRut } from "../lib/rut.js";
 import { aplicarPlantilla, plantillaPorServicio } from "../lib/checklists.js";
 import Alerta from "./ui/Alerta.jsx";
 import Boton from "./ui/Boton.jsx";
@@ -30,6 +32,11 @@ export default function FormularioFicha({
     clinica.id,
   );
 
+  const propietario = datos.propietarios.find(
+    (p) => p.id === equipo.propietarioId,
+  );
+
+  const [rut, setRut] = useState("");
   const [problema, setProblema] = useState("");
   const [tecnicosIds, setTecnicosIds] = useState([]);
   const [error, setError] = useState("");
@@ -41,6 +48,14 @@ export default function FormularioFicha({
 
   const crear = (e) => {
     e.preventDefault();
+    // Se compara con el de la inscripción: confirma que el equipo lo trae su
+    // propietario y que no se eligió a otra persona de la lista
+    if (!validarRut(rut))
+      return setError("Ingresa un RUT válido (ej. 12.345.678-5).");
+    if (!mismoRut(rut, propietario?.rut))
+      return setError(
+        "El RUT no coincide con el del propietario inscrito. Revisa la cédula y que hayas elegido a la persona correcta.",
+      );
     const problemaFicha = pedirProblema ? problema.trim() : problemaInscrito;
     if (!problemaFicha)
       return setError("Anota el problema que indica el propietario.");
@@ -64,7 +79,7 @@ export default function FormularioFicha({
       plantillaIds: [],
       servicios: [],
       checklist: [],
-      observaciones: [],
+      observaciones: [nuevaObservacion(usuario.id, TEXTO_RUT_VERIFICADO)],
       anotaciones: [],
       verificacionInicial: null,
       verificacionFinal: null,
@@ -106,6 +121,22 @@ export default function FormularioFicha({
           <p className="text-sm text-slate-600">Clínica: {nombreClinica(clinica)}</p>
         </div>
       </header>
+
+      <Campo
+        etiqueta="RUT del propietario"
+        ayuda="Pídele la cédula y escribe el RUT: tiene que coincidir con el de la inscripción."
+        placeholder="12.345.678-5"
+        value={rut}
+        onChange={(e) => {
+          setRut(e.target.value);
+          setError("");
+        }}
+        onBlur={() => setRut((r) => formatearRut(r))}
+        autoComplete="off"
+        autoCapitalize="characters"
+        className="sm:max-w-sm"
+        required
+      />
 
       {pedirProblema ? (
         <Campo

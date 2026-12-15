@@ -131,7 +131,7 @@ export function fichasVisibles(datos, usuario) {
 
 // --- Cambios de una ficha (devuelven la ficha nueva; no modifican la original) ---
 
-const nuevaObservacion = (autorId, texto) => ({
+export const nuevaObservacion = (autorId, texto) => ({
   id: crypto.randomUUID(),
   fecha: new Date().toISOString(),
   autorId,
@@ -154,6 +154,9 @@ export function rechazarFicha(ficha, tecnicoId, motivo) {
 
 export const TEXTO_EN_REPARACION =
   "Registró los datos técnicos. La ficha pasó a En reparación.";
+
+export const TEXTO_RUT_VERIFICADO =
+  "RUT del propietario verificado con su cédula en recepción.";
 
 // Guardar los datos técnicos por primera vez pasa la ficha a "En reparación".
 // Como todo cambio de estado, queda registrado quién lo hizo y cuándo (RNF-04)
