@@ -12,6 +12,7 @@ import {
 import { clinicaCerrada } from "./clinicas.js";
 import { puede } from "./permisos.js";
 import { clinicaDeFicha, puedeClinica, tieneAlcance } from "./sedes.js";
+import { crearVerificacion, resumenVerificacion } from "./verificaciones.js";
 
 // ¿La atención sigue en curso? Al cerrarse la clínica sus fichas pendientes ya no
 // se pueden terminar: dejan de contar, para que el equipo se pueda recibir en otra
@@ -63,6 +64,11 @@ export const puedeEditarFicha = (usuario, ficha, clinica) =>
   puede(usuario, PERMISOS.REVISAR_EQUIPOS) &&
   ficha.tecnicosIds.includes(usuario.id) &&
   ESTADOS_EN_TRABAJO.includes(ficha.estado);
+
+// La verificación inicial se puede corregir hasta que empieza el checklist:
+// después ya no mostraría cómo llegó el equipo
+export const puedeVerificarInicial = (ficha) =>
+  !ficha.verificacionInicial || ficha.checklist.every((i) => i.ok === null);
 
 // Rechazar, cerrar anticipadamente o cerrar la ficha: mismas condiciones que editar
 export const puedeRechazarOCerrar = puedeEditarFicha;
@@ -144,6 +150,22 @@ export const iniciarReparacion = (ficha, tecnicoId) =>
         ],
       }
     : ficha;
+
+// Paso 3: cómo llegó el equipo. Habilita el checklist
+export function registrarVerificacionInicial(ficha, tecnicoId, resultados) {
+  const verificacionInicial = crearVerificacion(tecnicoId, resultados);
+  return {
+    ...ficha,
+    verificacionInicial,
+    observaciones: [
+      ...ficha.observaciones,
+      nuevaObservacion(
+        tecnicoId,
+        resumenVerificacion("Verificación inicial", verificacionInicial),
+      ),
+    ],
+  };
+}
 
 // El técnico termina el trabajo: la ficha queda "Listo" para la entrega
 export const cerrarFicha = (ficha, tecnicoId) => ({

@@ -20,6 +20,8 @@ import {
   puedeReabrirFicha,
   reabrirFicha,
   iniciarReparacion,
+  puedeVerificarInicial,
+  registrarVerificacionInicial,
 } from "../lib/fichas.js";
 import {
   RESULTADO,
@@ -37,6 +39,7 @@ import { clinicaDeFicha, mismaSede } from "../lib/sedes.js";
 import AtencionAnterior from "./AtencionAnterior.jsx";
 import EncuestaFicha from "./EncuestaFicha.jsx";
 import TablaChecklist from "./TablaChecklist.jsx";
+import VerificacionEquipo from "./VerificacionEquipo.jsx";
 import Alerta from "./ui/Alerta.jsx";
 import Boton from "./ui/Boton.jsx";
 import Campo from "./ui/Campo.jsx";
@@ -93,9 +96,11 @@ export default function DetalleFicha({ ficha, onRechazada }) {
   );
   // El técnico no avanza a checklist y observaciones hasta guardar los datos técnicos
   const bloqueado = editable && !datosCompletos;
+  // Antes de trabajar en el equipo hay que registrar cómo llegó funcionando
+  const faltaInicial = editable && !ficha.verificacionInicial;
 
   const [pestana, setPestana] = useState(
-    datosCompletos ? "checklist" : "datos",
+    !datosCompletos ? "datos" : faltaInicial ? "inicial" : "checklist",
   );
   const [verAnterior, setVerAnterior] = useState(false);
   // Checklist que el técnico eligió en el desplegable (null = automático)
@@ -256,6 +261,12 @@ export default function DetalleFicha({ ficha, onRechazada }) {
         ...agregados.map((p) => p.id),
       ],
     }));
+    setPestana(faltaInicial ? "inicial" : "checklist");
+  };
+
+  const guardarInicial = (resultados) => {
+    modificar((f) => registrarVerificacionInicial(f, usuario.id, resultados));
+    setAviso("Verificación inicial guardada. Ya puedes ejecutar el checklist.");
     setPestana("checklist");
   };
 
@@ -351,10 +362,11 @@ export default function DetalleFicha({ ficha, onRechazada }) {
 
   const PESTANAS = [
     { id: "datos", etiqueta: "Datos técnicos" },
+    { id: "inicial", etiqueta: "Verificación inicial", disabled: bloqueado },
     {
       id: "checklist",
       etiqueta: `Checklist (${revisados}/${ficha.checklist.length})`,
-      disabled: bloqueado,
+      disabled: bloqueado || faltaInicial,
     },
     {
       id: "observaciones",
@@ -434,6 +446,11 @@ export default function DetalleFicha({ ficha, onRechazada }) {
         {bloqueado && (
           <Alerta variante="aviso">
             Guarda los datos técnicos para pasar la ficha a En reparación.
+          </Alerta>
+        )}
+        {!bloqueado && faltaInicial && (
+          <Alerta variante="aviso">
+            Registra la verificación inicial para habilitar el checklist.
           </Alerta>
         )}
       </section>
@@ -694,6 +711,17 @@ export default function DetalleFicha({ ficha, onRechazada }) {
             </dl>
           )}
         </section>
+      )}
+
+      {pestana === "inicial" && (
+        <VerificacionEquipo
+          titulo="Verificación inicial de funcionamiento"
+          ayuda="Prueba el equipo antes de empezar, de preferencia con el propietario presente, y anota cómo llegó. No abras archivos personales. Se puede corregir hasta que empieces el checklist."
+          verificacion={ficha.verificacionInicial}
+          editable={editable && puedeVerificarInicial(ficha)}
+          nombreUsuario={nombreUsuario}
+          onGuardar={guardarInicial}
+        />
       )}
 
       {pestana === "checklist" && (

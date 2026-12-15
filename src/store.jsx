@@ -156,6 +156,9 @@ const migrar = (datos) =>
         const ficha = {
           ...(f.estado === "En diagnóstico" ? { ...f, estado: "En reparación" } : f),
           anotaciones: f.anotaciones ?? [],
+          // La verificación de funcionamiento llegó después: las fichas en
+          // trabajo la registran antes de seguir con el checklist
+          verificacionInicial: f.verificacionInicial ?? null,
         };
         return ficha.estado === "Entregado" && !ficha.tokenEncuesta
           ? { ...ficha, tokenEncuesta: crypto.randomUUID() }

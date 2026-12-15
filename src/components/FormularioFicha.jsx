@@ -66,6 +66,7 @@ export default function FormularioFicha({
       checklist: [],
       observaciones: [],
       anotaciones: [],
+      verificacionInicial: null,
       creada: new Date().toISOString(),
       cerrada: null,
     };
