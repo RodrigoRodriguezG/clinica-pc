@@ -318,7 +318,7 @@ export default function DetalleFicha({ ficha, onRechazada }) {
   const confirmarCerrarFicha = () => {
     modificar((f) => cerrarFicha(f, usuario.id));
     setConfirmarCierre(false);
-    setAviso("Ficha cerrada, correo enviado al cliente.");
+    setAviso(""); // el correo enviado se informa junto al contacto
   };
 
   const confirmarEntregarFicha = () => {
@@ -514,7 +514,7 @@ export default function DetalleFicha({ ficha, onRechazada }) {
             </a>
           </p>
           {ficha.estado === ESTADO_LISTO && (
-            <Alerta variante="exito">
+            <Alerta variante="exito" role="status">
               Ficha cerrada: se envió un correo al propietario para que retire
               su equipo.
             </Alerta>
