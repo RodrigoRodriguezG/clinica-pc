@@ -1,18 +1,19 @@
-import { useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useApp } from "../store.jsx";
-import { SERVICIOS } from "../constantes.js";
+import { COMUNAS_BIOBIO, SERVICIOS } from "../constantes.js";
 import { validarRut, formatearRut, mismoRut } from "../lib/rut.js";
-import { normalizar, normalizarTelefono } from "../lib/texto.js";
+import { limpiarContacto, validarContacto } from "../lib/propietarios.js";
 import Alerta from "../components/ui/Alerta.jsx";
 import Boton from "../components/ui/Boton.jsx";
-import TerminosInscripcion from "../components/TerminosInscripcion.jsx";
 import Campo from "../components/ui/Campo.jsx";
 import EstadoVacio from "../components/ui/EstadoVacio.jsx";
 import Insignia from "../components/ui/Insignia.jsx";
 import Tarjeta from "../components/ui/Tarjeta.jsx";
 import MarcoPublico from "../components/MarcoPublico.jsx";
 import OpcionesClinica from "../components/OpcionesClinica.jsx";
+import SelectorComuna from "../components/SelectorComuna.jsx";
+import TerminosInscripcion from "../components/TerminosInscripcion.jsx";
 import { clinicaCerrada, clinicasParaInscribir } from "../lib/clinicas.js";
 import { perteneceATodas, siglaASede } from "../lib/sedes.js";
 import {
@@ -23,43 +24,6 @@ import {
   IconoMonitor,
   IconoUsuarios,
 } from "../components/ui/iconos.jsx";
-
-// Comunas de la Región del Biobío (33)
-const COMUNAS_BIOBIO = [
-  "Alto Biobío",
-  "Antuco",
-  "Arauco",
-  "Cabrero",
-  "Cañete",
-  "Chiguayante",
-  "Concepción",
-  "Contulmo",
-  "Coronel",
-  "Curanilahue",
-  "Florida",
-  "Hualpén",
-  "Hualqui",
-  "Laja",
-  "Lebu",
-  "Los Álamos",
-  "Los Ángeles",
-  "Lota",
-  "Mulchén",
-  "Nacimiento",
-  "Negrete",
-  "Penco",
-  "Quilaco",
-  "Quilleco",
-  "San Pedro de la Paz",
-  "San Rosendo",
-  "Santa Bárbara",
-  "Santa Juana",
-  "Talcahuano",
-  "Tirúa",
-  "Tomé",
-  "Tucapel",
-  "Yumbel",
-];
 
 // Solo se reciben computadores en la Clínica
 const TIPOS_EQUIPO = ["Notebook", "All-in-One (AIO)", "PC de escritorio"];
@@ -89,127 +53,6 @@ const DATOS_PERSONALES = [
 
 // servicio "" = Otro: el técnico elige el checklist al revisar el equipo
 const EQUIPO_VACIO = { tipo: "", servicio: "", problema: "" };
-
-const ESTILO_INPUT =
-  "block w-full min-h-11 rounded-control border border-neutral-300 bg-white px-3 py-2.5 text-base text-tinta placeholder:text-neutral-400 transition-[border-color,box-shadow,background-color] duration-150 hover:border-neutral-400 focus:border-inacap focus:outline-none focus:ring-4 focus:ring-inacap/15";
-
-// Selector con escritura para filtrar la lista de comunas
-function SelectorComuna({ valor, onChange, error }) {
-  const [abierto, setAbierto] = useState(false);
-  const [indice, setIndice] = useState(-1);
-  const contenedor = useRef(null);
-
-  const filtradas = useMemo(() => {
-    const busqueda = normalizar(valor.trim());
-    if (!busqueda) return COMUNAS_BIOBIO;
-    return COMUNAS_BIOBIO.filter((c) => normalizar(c).includes(busqueda));
-  }, [valor]);
-
-  const seleccionar = (comuna) => {
-    onChange(comuna);
-    setAbierto(false);
-    setIndice(-1);
-  };
-
-  const alTeclear = (e) => {
-    onChange(e.target.value);
-    setAbierto(true);
-    setIndice(-1);
-  };
-
-  const alPresionarTecla = (e) => {
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      setAbierto(true);
-      setIndice((i) => Math.min(i + 1, filtradas.length - 1));
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setIndice((i) => Math.max(i - 1, 0));
-    } else if (e.key === "Enter") {
-      if (abierto && filtradas.length > 0) {
-        e.preventDefault();
-        seleccionar(filtradas[indice >= 0 ? indice : 0]);
-      }
-    } else if (e.key === "Escape") {
-      setAbierto(false);
-      setIndice(-1);
-    }
-  };
-
-  // Cierra la lista al salir del componente (y no al hacer clic en una opción)
-  const alSalir = (e) => {
-    if (!contenedor.current?.contains(e.relatedTarget)) {
-      setAbierto(false);
-      setIndice(-1);
-    }
-  };
-
-  return (
-    <label className="flex flex-col gap-1.5 text-sm">
-      <span className="font-semibold text-tinta">
-        Comuna
-        <span aria-hidden="true" className="ml-0.5 text-inacap">
-          *
-        </span>
-        <span className="sr-only"> (obligatorio)</span>
-      </span>
-      <div ref={contenedor} className="relative" onBlur={alSalir}>
-        <input
-          className={`${ESTILO_INPUT} ${
-            error
-              ? "border-error hover:border-error focus:border-error focus:ring-error/15"
-              : ""
-          }`}
-          placeholder="Escribe para filtrar (ej. Concepción)"
-          value={valor}
-          onChange={alTeclear}
-          onFocus={() => setAbierto(true)}
-          onKeyDown={alPresionarTecla}
-          role="combobox"
-          aria-expanded={abierto}
-          aria-controls="lista-comunas"
-          aria-autocomplete="list"
-          aria-label="Comuna"
-          aria-invalid={error ? true : undefined}
-          autoComplete="off"
-          required
-        />
-
-        {abierto && (
-          <ul
-            id="lista-comunas"
-            role="listbox"
-            className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-control border border-neutral-200 bg-white py-1 shadow-elevada"
-          >
-            {filtradas.length === 0 && (
-              <li className="px-3 py-2 text-sm text-neutral-600">
-                No hay comunas que coincidan.
-              </li>
-            )}
-            {filtradas.map((comuna, i) => (
-              <li key={comuna} role="option" aria-selected={valor === comuna}>
-                <button
-                  type="button"
-                  onClick={() => seleccionar(comuna)}
-                  className={`block min-h-11 w-full px-3 py-2 text-left text-sm transition-colors duration-150 hover:bg-neutral-100 ${
-                    i === indice ? "bg-neutral-100" : ""
-                  }`}
-                >
-                  {comuna}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      {error && (
-        <span className="text-sm font-medium text-error">
-          Selecciona una comuna de la lista.
-        </span>
-      )}
-    </label>
-  );
-}
 
 // Dentro del panel el formulario va junto a la barra lateral, como cualquier
 // sección; desde el QR (sin sesión) se muestra en su propia página con la marca
@@ -360,37 +203,18 @@ export default function FormInscripcion({ enPanel = false }) {
 
   const inscribir = (e) => {
     e.preventDefault();
-    const rut = formatearRut(form.rut);
-    const correo = form.correo.trim().toLowerCase();
-    const telefono = normalizarTelefono(form.telefono);
-    const nombre = form.nombre.trim();
-    const apellidoPaterno = form.apellidoPaterno.trim();
-    const apellidoMaterno = form.apellidoMaterno.trim();
-
-    if (!nombre || !apellidoPaterno || !apellidoMaterno)
-      return setError("Completa nombre y apellidos.");
+    const contacto = limpiarContacto(form);
     if (!validarRut(form.rut))
       return setError("Ingresa un RUT válido (ej. 12.345.678-5).");
-    if (!COMUNAS_BIOBIO.includes(form.comuna))
-      return setError("Selecciona una comuna de la lista.");
-    if (!/^\d{8,9}$/.test(telefono))
-      return setError("El teléfono debe tener 8 o 9 dígitos.");
+    const motivo = validarContacto(contacto);
+    if (motivo) return setError(motivo);
     if (equipos.length === 0)
       return setError("Agrega al menos un PC antes de inscribir.");
     if (!esPresencial && !form.aceptaTerminos)
       return setError("Debes aceptar los términos y condiciones.");
     setError("");
     const ahora = new Date().toISOString();
-    const personales = {
-      rut,
-      nombre,
-      apellidoPaterno,
-      apellidoMaterno,
-      correo,
-      telefono,
-      comuna: form.comuna,
-      sector: form.sector.trim(),
-    };
+    const personales = { rut: formatearRut(form.rut), ...contacto };
 
     // Si el RUT ya estaba inscrito se actualizan sus datos y se le suman los PC
     const existente = buscarPropietario(form.rut);

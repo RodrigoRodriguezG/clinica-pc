@@ -10,6 +10,8 @@ export const ROLES = {
 export const PERMISOS = {
   GESTIONAR_USUARIOS: "gestionarUsuarios",
   GESTIONAR_ROLES: "gestionarRoles",
+  // Los propietarios no tienen sede: este permiso vale para todos
+  GESTIONAR_PROPIETARIOS: "gestionarPropietarios",
   // Los permisos de clínicas, checklists, reportes y retroalimentación tienen
   // dos alcances: todas las sedes, o solo la sede del usuario (sufijo _SEDE)
   CREAR_CLINICAS: "crearClinicas",
@@ -30,6 +32,7 @@ export const PERMISOS = {
 export const ETIQUETA_PERMISO = {
   gestionarUsuarios: "Gestionar usuarios y permisos",
   gestionarRoles: "Crear y editar roles",
+  gestionarPropietarios: "Ver, corregir y eliminar datos de propietarios",
   crearClinicas: "Crear y editar clínicas de todas las sedes",
   crearClinicasSede: "Crear y editar clínicas de su sede",
   editarChecklists: "Editar checklists de todas las sedes",
@@ -88,8 +91,49 @@ export const GRUPOS_PERMISOS = [
   },
   {
     grupo: GRUPOS.ADMINISTRACION,
-    permisos: [PERMISOS.GESTIONAR_USUARIOS, PERMISOS.GESTIONAR_ROLES],
+    permisos: [
+      PERMISOS.GESTIONAR_USUARIOS,
+      PERMISOS.GESTIONAR_ROLES,
+      PERMISOS.GESTIONAR_PROPIETARIOS,
+    ],
   },
+];
+
+// Comunas de la Región del Biobío (33)
+export const COMUNAS_BIOBIO = [
+  "Alto Biobío",
+  "Antuco",
+  "Arauco",
+  "Cabrero",
+  "Cañete",
+  "Chiguayante",
+  "Concepción",
+  "Contulmo",
+  "Coronel",
+  "Curanilahue",
+  "Florida",
+  "Hualpén",
+  "Hualqui",
+  "Laja",
+  "Lebu",
+  "Los Álamos",
+  "Los Ángeles",
+  "Lota",
+  "Mulchén",
+  "Nacimiento",
+  "Negrete",
+  "Penco",
+  "Quilaco",
+  "Quilleco",
+  "San Pedro de la Paz",
+  "San Rosendo",
+  "Santa Bárbara",
+  "Santa Juana",
+  "Talcahuano",
+  "Tirúa",
+  "Tomé",
+  "Tucapel",
+  "Yumbel",
 ];
 
 // Sedes de INACAP donde se realiza la Clínica del PC. Las clínicas y los

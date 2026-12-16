@@ -16,6 +16,7 @@ import { puede } from "./lib/permisos.js";
 import { ALCANCES } from "./lib/sedes.js";
 import Login from "./pages/Login.jsx";
 import Usuarios from "./pages/Usuarios.jsx";
+import DatosPropietarios from "./pages/DatosPropietarios.jsx";
 import Clinicas from "./pages/Clinicas.jsx";
 import Checklists from "./pages/Checklists.jsx";
 import FormInscripcion from "./pages/FormInscripcion.jsx";
@@ -41,6 +42,7 @@ import {
   IconoCerrar,
   IconoChecklist,
   IconoClinicas,
+  IconoDocumento,
   IconoEscudo,
   IconoEstrella,
   IconoFichas,
@@ -134,6 +136,12 @@ const MENU = [
         texto: "Roles",
         permiso: PERMISOS.GESTIONAR_ROLES,
         Icono: IconoEscudo,
+      },
+      {
+        ruta: "/propietarios",
+        texto: "Datos de propietarios",
+        permiso: PERMISOS.GESTIONAR_PROPIETARIOS,
+        Icono: IconoDocumento,
       },
     ],
   },
@@ -516,6 +524,14 @@ function Panel() {
               element={
                 <Protegida permiso={PERMISOS.GESTIONAR_USUARIOS}>
                   <Usuarios />
+                </Protegida>
+              }
+            />
+            <Route
+              path="/propietarios"
+              element={
+                <Protegida permiso={PERMISOS.GESTIONAR_PROPIETARIOS}>
+                  <DatosPropietarios />
                 </Protegida>
               }
             />

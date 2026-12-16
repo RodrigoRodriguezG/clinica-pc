@@ -89,6 +89,7 @@ const permisosBase = (id) => [
 // devuelva una copia limpia.
 export const crearDatosIniciales = () => ({
   adminAccesoTotal: true, // sus permisos ya son todos (ver store.jsx)
+  permisoPropietarios: true, // ya repartido al administrador (ver store.jsx)
   roles: copiarRolesBase(),
   usuarios: [
     {

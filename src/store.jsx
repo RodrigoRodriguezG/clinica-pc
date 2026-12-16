@@ -133,10 +133,29 @@ const migrarAdministrador = (datos) => {
   };
 };
 
+// El permiso sobre los datos de propietarios llegó después: el administrador lo
+// recibe una sola vez. La marca evita devolvérselo si después se le quita
+const migrarPermisoPropietarios = (datos) => {
+  if (datos.permisoPropietarios) return datos;
+  const agregar = (permisos) => [
+    ...new Set([...permisos, PERMISOS.GESTIONAR_PROPIETARIOS]),
+  ];
+  return {
+    ...datos,
+    permisoPropietarios: true,
+    roles: datos.roles.map((r) =>
+      r.id === ROLES.ADMIN ? { ...r, permisos: agregar(r.permisos) } : r,
+    ),
+    usuarios: datos.usuarios.map((u) =>
+      u.rol === ROLES.ADMIN ? { ...u, permisos: agregar(u.permisos) } : u,
+    ),
+  };
+};
+
 // Ajusta datos guardados con versiones anteriores: "En diagnóstico" ya no existe
 // y las fichas entregadas antes de la encuesta reciben su token
 const migrar = (datos) =>
-  migrarAdministrador(migrarVariosServicios(migrarServicios(
+  migrarPermisoPropietarios(migrarAdministrador(migrarVariosServicios(migrarServicios(
     migrarRoles({
       ...datos,
       retros: datos.retros ?? [],
@@ -173,7 +192,7 @@ const migrar = (datos) =>
           : ficha;
       }),
     }),
-  )));
+  ))));
 
 // Convierte el texto guardado en datos (null si no hay o están dañados)
 function leerDatos(guardado) {

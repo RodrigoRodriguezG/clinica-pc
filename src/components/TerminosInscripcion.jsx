@@ -20,12 +20,12 @@ const TERMINOS = [
   {
     titulo: "Cuánto tiempo",
     texto:
-      "Se conservan como historial de atenciones, sin un plazo fijo. Puedes pedir que se eliminen.",
+      "Se conservan como historial de atenciones, sin un plazo fijo. Si pides eliminarlos, queda solo el registro técnico del equipo, sin tu nombre ni tu contacto.",
   },
   {
     titulo: "Tus derechos",
     texto:
-      "Puedes pedir ver, corregir o eliminar tus datos, o retirar tu autorización, hablando con el equipo de la Clínica en tu sede.",
+      "Puedes pedir ver, corregir o eliminar tus datos en la Clínica de tu sede, con tu cédula. Los cambios los hace una persona autorizada. Eliminarlos también retira tu autorización. Si tu equipo está en atención, se eliminan cuando esta termine.",
   },
   {
     titulo: "Leyes",
