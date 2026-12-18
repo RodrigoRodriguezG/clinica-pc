@@ -674,7 +674,7 @@ export default function FormInscripcion({ enPanel = false }) {
                   onClick={agregarEquipo}
                 >
                   <IconoMas className="h-4 w-4" />
-                  Agregar equipo
+                  Agregar
                 </Boton>
               </div>
 
